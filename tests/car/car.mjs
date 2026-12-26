@@ -1,9 +1,9 @@
-// car.mjs: nina-car, her car panel (nina-car qt/, the car build -DNINA_QT_CAR=ON), as the IVX System UI runs it: its
-// own process and window, driven by the contract ivx.persona/1 on its stdin/stdout (nina-car qt/src/ivxcontrol.h).
+// car.mjs: nina-car, her car panel (ivx-hmi nina-qt/qt/, the car build -DNINA_QT_CAR=ON), as the IVX System UI runs it: its
+// own process and window, driven by the contract ivx.persona/1 on its stdin/stdout (ivx-hmi nina-qt/qt/src/ivxcontrol.h).
 // Her car side is gRPC only (the user, 2026-12-22): these tests use no HTTP of hers.
 //
-//   NINA_CAR           the car build's nina-car (default ../nina-car/qt/build-car/nina-car); none: the car tests skip
-//   NINA_CAR_FIXTURES  her panel's protojson fixtures for --fake (default ../nina-car/qt/tests/fixtures)
+//   NINA_CAR           the car build's nina-car (default ../ivx-hmi/nina-qt/qt/build-car/nina-car); none: the car tests skip
+//   NINA_CAR_FIXTURES  her panel's protojson fixtures for --fake (default ../ivx-hmi/nina-qt/qt/tests/fixtures)
 //   NINA_CAR_STAGE     an installed tree (DESTDIR of `cmake --install build-car --prefix /usr`); none: layout skips
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -15,8 +15,8 @@ import { test as base, expect } from "@playwright/test";
 export { expect };
 
 const here = path.dirname(fileURLToPath(import.meta.url)), repo = path.resolve(here, "..", "..");
-export const CAR = process.env.NINA_CAR || path.resolve(repo, "..", "nina-car", "qt", "build-car", "nina-car");
-export const FIXTURES = process.env.NINA_CAR_FIXTURES || path.resolve(repo, "..", "nina-car", "qt", "tests", "fixtures");
+export const CAR = process.env.NINA_CAR || path.resolve(repo, "..", "ivx-hmi", "nina-qt", "qt", "build-car", "nina-car");
+export const FIXTURES = process.env.NINA_CAR_FIXTURES || path.resolve(repo, "..", "ivx-hmi", "nina-qt", "qt", "tests", "fixtures");
 export const STAGE = process.env.NINA_CAR_STAGE || "";
 export const absent = !fs.existsSync(CAR) ? `nina-car is not built (no ${CAR}; NINA_CAR)`
   : !fs.existsSync(path.join(FIXTURES, "state.protojson.json")) ? `no fixtures (no ${FIXTURES}; NINA_CAR_FIXTURES)` : "";

@@ -1,5 +1,6 @@
-# ivx-testing CI, Nina in the car: nina-car's main built (the desktop nina-qt and the car build), installed into a stage as the IVX
-# image installs it, and both projects run against it: car (ivx.persona/1 end to end, the installed layout and
+# ivx-testing CI, Nina in the car: her view from ivx-hmi's main (nina-qt/qt, since 25 December 2026; the desktop nina-qt and the
+# car build) and her core from nina-car's main, the car installed into a stage as the IVX image installs it, and both projects
+# run against it: car (ivx.persona/1 end to end, the installed layout and
 # manifest; core.spec: CarPanel on nina-car-core, built here as nina-car's core job builds it) and qt (the Qt view
 # through its probe, on panel-bridge before the fake panel). Every push here, every morning against nina-car's main,
 # and by hand.
@@ -12,7 +13,8 @@ on:
     - cron: "30 5 * * *"
   workflow_dispatch:
     inputs:
-      nina_car_ref: { description: "nina-car revision to test", default: main }
+      nina_car_ref: { description: "nina-car revision to test (her core)", default: main }
+      ivx_hmi_ref: { description: "ivx-hmi revision to test (her view, nina-qt/qt)", default: main }
       core_override: { description: "a binary in place of nina-car-core (a CONTROL: /bin/false turns core.spec red)", default: "" }
 
 env:
@@ -27,6 +29,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with: { repository: nina-ai-dev/nina-car, ref: "${{ inputs.nina_car_ref || 'main' }}", path: deps/nina-car }
+      - uses: actions/checkout@v4   # her view: ivx-hmi nina-qt/qt
+        with: { repository: ivx-dev/ivx-hmi, ref: "${{ inputs.ivx_hmi_ref || 'main' }}", path: deps/ivx-hmi }
       - name: fsttm-live at nina-car's pin
         run: |
           echo "FSTTM_LIVE_REF=$(sed -n 's/^ *FSTTM_LIVE_REF: *//p' deps/nina-car/.github/workflows/ci.yml | head -1)" >> "$GITHUB_ENV"
@@ -54,14 +58,6 @@ jobs:
           modules: qtgrpc qtshadertools qtimageformats qtnetworkauth # qtnetworkauth: her Google setup page (tests/qt/setup.spec)
           aqtversion: ">=3.3"
           cache: true
-      - name: nina-car built (desktop and car) and installed into a stage
-        working-directory: deps/nina-car
-        run: |
-          cmake -S qt -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DFSTTM_LIVE_DIR=$GITHUB_WORKSPACE/deps/fsttm-live
-          cmake --build build
-          cmake -S qt -B build-car -G Ninja -DCMAKE_BUILD_TYPE=Release -DNINA_QT_CAR=ON -DFSTTM_LIVE_DIR=$GITHUB_WORKSPACE/deps/fsttm-live
-          cmake --build build-car
-          DESTDIR=$GITHUB_WORKSPACE/stage cmake --install build-car --prefix /usr
       # her core (nina-car core/), as nina-car's core job builds it: libmetis_rt, then -tags grpc, the runtime by rpath
       - uses: actions/setup-go@v5
         with: { go-version-file: deps/nina-car/core/go.mod, cache-dependency-path: deps/nina-car/core/go.sum }
@@ -72,20 +68,28 @@ jobs:
           CGO_LDFLAGS: -L${{ github.workspace }}/deps/metis-lang/runtime/build -Wl,-rpath,${{ github.workspace }}/deps/metis-lang/runtime/build
         run: |
           cmake -S deps/metis-lang/runtime -B deps/metis-lang/runtime/build >/dev/null && cmake --build deps/metis-lang/runtime/build -j4
-          (cd deps/nina-car/core && go build -tags grpc -o "$GITHUB_WORKSPACE/nina-car-core" ./cmd/nina-car-core)
-          test -x deps/nina-car/build/nina-car # the desktop build's nina-car, with the probe (core.spec's view)
+          (cd deps/nina-car/core && go build -tags grpc,nosherpa -o "$GITHUB_WORKSPACE/nina-car-core" ./cmd/nina-car-core)
+      # Go before the builds: tst_reconnect builds fsttm-live's panel-bridge as its core
       - uses: actions/setup-go@v5
         with: { go-version-file: deps/fsttm-live/go.mod, cache-dependency-path: deps/fsttm-live/go.sum }
+      - name: her view built (desktop and car, ivx-hmi nina-qt/qt) and the car installed into a stage
+        run: |
+          cmake -S deps/ivx-hmi/nina-qt/qt -B deps/build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DFSTTM_LIVE_DIR=$GITHUB_WORKSPACE/deps/fsttm-live
+          cmake --build deps/build
+          cmake -S deps/ivx-hmi/nina-qt/qt -B deps/build-car -G Ninja -DCMAKE_BUILD_TYPE=Release -DNINA_QT_CAR=ON -DFSTTM_LIVE_DIR=$GITHUB_WORKSPACE/deps/fsttm-live
+          cmake --build deps/build-car
+          DESTDIR=$GITHUB_WORKSPACE/stage cmake --install deps/build-car --prefix /usr
+          test -x deps/build/nina-car # the desktop build's nina-car, with the probe (core.spec's view)
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - name: playwright (car, qt)
         env:
-          NINA_CAR: ${{ github.workspace }}/deps/nina-car/build-car/nina-car
-          NINA_CAR_FIXTURES: ${{ github.workspace }}/deps/nina-car/qt/tests/fixtures
+          NINA_CAR: ${{ github.workspace }}/deps/build-car/nina-car
+          NINA_CAR_FIXTURES: ${{ github.workspace }}/deps/ivx-hmi/nina-qt/qt/tests/fixtures
           NINA_CAR_STAGE: ${{ github.workspace }}/stage
-          NINA_QT_APP: ${{ github.workspace }}/deps/nina-car/build/nina-qt
+          NINA_QT_APP: ${{ github.workspace }}/deps/build/nina-qt
           NINA_CAR_CORE: ${{ inputs.core_override || format('{0}/nina-car-core', github.workspace) }}
-          NINA_CAR_VIEW: ${{ github.workspace }}/deps/nina-car/build/nina-car
+          NINA_CAR_VIEW: ${{ github.workspace }}/deps/build/nina-car
           NINA_FSTTM: ${{ github.workspace }}/deps/fsttm-live
           NINA_WWW: ${{ github.workspace }}/deps/nina-kiosk/ha-ui/www/nina
           TMPDIR: /tmp

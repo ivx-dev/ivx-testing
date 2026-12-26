@@ -1,14 +1,14 @@
 // qt.mjs: her Qt view's fixture (nina-live docs/design/qt-view.md: two views, one presenter, two protocols). Each test
 // gets the fake panel (nina.mjs) and, in front of it, fsttm-live's panel-bridge (her panel's gRPC, panel.v1, through the
-// same typed adapter as her core's own), and her Qt view (nina-car qt/) started offscreen on that gRPC, with its test
+// same typed adapter as her core's own), and her Qt view (ivx-hmi nina-qt/qt) started offscreen on that gRPC, with its test
 // probe. A browser page on the same panel speaks HTTP: both views on one presenter.
 //
-//   NINA_QT_APP    the Qt view's binary (default: ../nina-car/qt/build/nina-qt); none: the qt tests skip, saying so
+//   NINA_QT_APP    the Qt view's binary (default: ../ivx-hmi/nina-qt/qt/build/nina-qt); none: the qt tests skip, saying so
 //   NINA_FSTTM     an fsttm-live checkout with cmd/panel-bridge (default: ../fsttm-live); built once with -tags grpc
 //   NINA_QT_SIZE   its window, WxH (default 450x800: her app is one upright panel, her face's; Home and Settings take
 //                  her space, as her upright web view does. 1280x400 is the later infotainment port)
 //
-// The probe (the Qt view's, on only with NINA_QT_PROBE=127.0.0.1:PORT; nina-car qt/): HTTP JSON
+// The probe (the Qt view's, on only with NINA_QT_PROBE=127.0.0.1:PORT; ivx-hmi nina-qt/qt): HTTP JSON
 //   GET  /items              [{name, type, text, visible, enabled, checked, value, x, y, w, h}] every item with an objectName
 //   POST /click  {name}      a tap on it ({ok} | 404 {error})
 //   POST /fill   {name, text} its text typed (a field)
@@ -35,7 +35,7 @@ import { test as base, expect } from "../nina.mjs";
 export { expect };
 
 const here = path.dirname(fileURLToPath(import.meta.url)), repo = path.resolve(here, "..", "..");
-const APP = process.env.NINA_QT_APP || path.resolve(repo, "..", "nina-car", "qt", "build", "nina-qt");
+const APP = process.env.NINA_QT_APP || path.resolve(repo, "..", "ivx-hmi", "nina-qt", "qt", "build", "nina-qt");
 const FSTTM = process.env.NINA_FSTTM || path.resolve(repo, "..", "fsttm-live");
 const SIZE = process.env.NINA_QT_SIZE || "450x800"; // one upright panel, her face's (the user, 2026-12-21); 1280x400 is the later car port
 

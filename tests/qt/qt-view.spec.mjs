@@ -1,4 +1,4 @@
-// qt-view.spec: her Qt view by itself (nina-car qt/, its probe: qt.mjs), on her panel's gRPC before the fake panel:
+// qt-view.spec: her Qt view by itself (ivx-hmi nina-qt/qt/, its probe: qt.mjs), on her panel's gRPC before the fake panel:
 // her catalog's elements in a plugin's card from its data, her settings, her one panel (her face's: Home and Settings
 // over it, the user 2026-12-21) with her tools' cards over her face, and her cards and controls reached with Tab and
 // Return (a rotary binding moves as Tab does). Her two views on one presenter: views.spec.mjs.

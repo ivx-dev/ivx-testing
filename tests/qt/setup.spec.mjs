@@ -1,4 +1,4 @@
-// setup.spec: her Google setup in her Qt window (nina-car qt/: GoogleSetup, SetupPage; the user, 2026-12-22: "We need
+// setup.spec: her Google setup in her Qt window (ivx-hmi nina-qt/qt/: GoogleSetup, SetupPage; the user, 2026-12-22: "We need
 // auth for Google from qt app. There is references , recreate setup dialog in qt , add login to Google, verify and run
 // authorization and project creation."). A profile's window (the stand-in core, standin-core.mjs, on the profile's
 // folder) against a fake Google (fakeGoogle below, its paths under NINA_GOOGLE_FAKE): the page opened instead of her
@@ -32,7 +32,7 @@ const ALL = ["openid", `${AUTH}userinfo.email`, `${AUTH}cloud-platform`, `${AUTH
   `${AUTH}calendar.calendarlist.readonly`, `${AUTH}tasks`];
 const b64url = (b) => Buffer.from(b).toString("base64url");
 
-// fakeGoogle: Google's endpoints as her setup calls them (nina-car qt/tests/tst_google.cpp's FakeGoogle, its shapes)
+// fakeGoogle: Google's endpoints as her setup calls them (ivx-hmi nina-qt/qt/tests/tst_google.cpp's FakeGoogle, its shapes)
 function fakeGoogle() {
   const g = {
     scopes: [...ALL], tos: false, challenge: "", n: 100,

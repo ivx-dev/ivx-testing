@@ -21,7 +21,8 @@ Next: the cabin world with a fake vehicle feed, and audio focus.
 
 ## Run
 
-Beside a nina-car checkout built in `qt/build` and `qt/build-car` (each path can be given instead):
+Beside an ivx-hmi checkout with her view built in `nina-qt/qt/build` and `nina-qt/qt/build-car` (each path can be given
+instead; her view left nina-car for ivx-hmi `nina-qt/` on 25 December 2026, her core stays in nina-car `core/`):
 
     npm ci && npx playwright install chromium
     NINA_CAR_STAGE=/tmp/stage npx playwright test          # both projects; layout only with an installed stage
@@ -29,17 +30,17 @@ Beside a nina-car checkout built in `qt/build` and `qt/build-car` (each path can
 
 | variable | default |
 |---|---|
-| `NINA_CAR` | `../nina-car/qt/build-car/nina-car` |
-| `NINA_CAR_FIXTURES` | `../nina-car/qt/tests/fixtures` |
+| `NINA_CAR` | `../ivx-hmi/nina-qt/qt/build-car/nina-car` |
+| `NINA_CAR_FIXTURES` | `../ivx-hmi/nina-qt/qt/tests/fixtures` |
 | `NINA_CAR_STAGE` | none (`DESTDIR=… cmake --install build-car --prefix /usr`): the layout specs skip |
-| `NINA_QT_APP` | `../nina-car/qt/build/nina-qt` |
+| `NINA_QT_APP` | `../ivx-hmi/nina-qt/qt/build/nina-qt` |
 | `NINA_FSTTM` | `../fsttm-live` (its `cmd/panel-bridge`, built once with `-tags grpc` before the tests) |
 | `NINA_WWW` | `../nina-kiosk/ha-ui/www/nina` (the web view the "two views" specs open) |
 
 A spec whose binary is missing skips and says why.
 
-CI (`.github/workflows/ci.yml`) builds nina-car's main, installs it into a stage and runs both projects: on every push
-here, every morning, and by hand for a given nina-car revision. nina-car's own CI runs this repository too.
+CI (`.github/workflows/ci.yml`) builds her view from ivx-hmi's main and her core from nina-car's main, installs the car
+into a stage and runs both projects: on every push here, every morning, and by hand for given revisions of both. nina-car's own CI runs this repository too.
 
 The fake panel, its fixture and the qt project come from
 [nina-testing](https://github.com/nina-ai-dev/nina-testing) 4b3189c (2026-12-22), the suite of nina-live's screens.
