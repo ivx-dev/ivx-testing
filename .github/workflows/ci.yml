@@ -1,4 +1,4 @@
-# nina-car-tests CI: nina-car's main built (the desktop nina-qt and the car build), installed into a stage as the IVX
+# ivx-testing CI, Nina in the car: nina-car's main built (the desktop nina-qt and the car build), installed into a stage as the IVX
 # image installs it, and both projects run against it: car (ivx.persona/1 end to end, the installed layout and
 # manifest; core.spec: CarPanel on nina-car-core, built here as nina-car's core job builds it) and qt (the Qt view
 # through its probe, on panel-bridge before the fake panel). Every push here, every morning against nina-car's main,
