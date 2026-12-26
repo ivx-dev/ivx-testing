@@ -6,7 +6,7 @@ model tests, in nina-testing.
 
 ## Nina in the car
 
-The automated tests of [nina-car](https://github.com/nina-ai-dev/nina-car): Nina in the car, as the IVX System UI
+The automated tests of [nina-car](https://github.com/ivx-dev/nina-car): Nina in the car, as the IVX System UI
 runs her. Her car side speaks gRPC only (panel.v1); these tests use no HTTP of hers, apart from the Qt view's desktop
 specs that still sit on the fake panel through panel-bridge.
 

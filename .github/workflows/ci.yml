@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { repository: nina-ai-dev/nina-car, ref: "${{ inputs.nina_car_ref || 'main' }}", path: deps/nina-car }
+        with: { repository: ivx-dev/nina-car, ref: "${{ inputs.nina_car_ref || 'main' }}", path: deps/nina-car }
       - uses: actions/checkout@v4   # her view: ivx-hmi nina-qt/qt
         with: { repository: ivx-dev/ivx-hmi, ref: "${{ inputs.ivx_hmi_ref || 'main' }}", path: deps/ivx-hmi }
       - name: fsttm-live at nina-car's pin
