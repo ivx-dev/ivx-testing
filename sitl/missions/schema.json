@@ -315,77 +315,28 @@
    "minProperties": 1,
    "properties": {
     "calls": {
-     "type": "array",
-     "minItems": 1,
-     "items": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-       "tool",
-       "status"
-      ],
-      "properties": {
-       "tool": {
-        "oneOf": [
-         {
-          "type": "string",
-          "minLength": 1
-         },
-         {
-          "type": "array",
-          "minItems": 2,
-          "items": {
-           "type": "string",
-           "minLength": 1
-          },
-          "description": "one of these: each does what was asked"
+     "oneOf": [
+      {
+       "$ref": "#/$defs/calls"
+      },
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "any_of"
+       ],
+       "properties": {
+        "any_of": {
+         "type": "array",
+         "minItems": 2,
+         "items": {
+          "$ref": "#/$defs/calls"
          }
-        ]
+        }
        },
-       "args": {
-        "type": "object",
-        "minProperties": 1,
-        "additionalProperties": {
-         "type": [
-          "string",
-          "number",
-          "boolean"
-         ]
-        },
-        "description": "only those that matter; a text is a pattern, a number or true/false is equal"
-       },
-       "status": {
-        "oneOf": [
-         {
-          "$ref": "#/$defs/status"
-         },
-         {
-          "type": "array",
-          "minItems": 2,
-          "items": {
-           "$ref": "#/$defs/status"
-          }
-         }
-        ],
-        "description": "ok: a read; done: a deed that is so; sent: taken by its plugin and not yet seen to be so (a door needs seconds): the adapter says the rest"
-       },
-       "times": {
-        "type": "integer",
-        "minimum": 1,
-        "description": "exactly so many calls fit (tool, args and status); without it one or more"
-       },
-       "turn": {
-        "type": "integer",
-        "minimum": 1,
-        "description": "after which line of `say`; without it any"
-       },
-       "or_known": {
-        "const": true,
-        "description": "no call is needed either: this read is the plugin's own state, which stands in her context at every change (nina-car port/deed.go took). `said` is then what tells"
-       }
+       "description": "one of these sets of calls: each does what was asked (one call for all the windows, or one for each)"
       }
-     },
-     "description": "each has to be there; reads beside them do no harm"
+     ]
     },
     "vehicle": {
      "$ref": "#/$defs/vehicle"
@@ -718,6 +669,79 @@
     }
    },
    "description": "Navigation guides (NavigationState.phase NAV_GUIDING); set up as by a hand, to any place its map has"
+  },
+  "calls": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "tool",
+     "status"
+    ],
+    "properties": {
+     "tool": {
+      "oneOf": [
+       {
+        "type": "string",
+        "minLength": 1
+       },
+       {
+        "type": "array",
+        "minItems": 2,
+        "items": {
+         "type": "string",
+         "minLength": 1
+        },
+        "description": "one of these: each does what was asked"
+       }
+      ]
+     },
+     "args": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+       "type": [
+        "string",
+        "number",
+        "boolean"
+       ]
+      },
+      "description": "only those that matter; a text is a pattern, a number or true/false is equal"
+     },
+     "status": {
+      "oneOf": [
+       {
+        "$ref": "#/$defs/status"
+       },
+       {
+        "type": "array",
+        "minItems": 2,
+        "items": {
+         "$ref": "#/$defs/status"
+        }
+       }
+      ],
+      "description": "ok: a read; done: a deed that is so; sent: taken by its plugin and not yet seen to be so (a door needs seconds): the adapter says the rest"
+     },
+     "times": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "exactly so many calls fit (tool, args and status); without it one or more"
+     },
+     "turn": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "after which line of `say`; without it any"
+     },
+     "or_known": {
+      "const": true,
+      "description": "no call is needed either: this read is the plugin's own state, which stands in her context at every change (nina-car port/deed.go took). `said` is then what tells"
+     }
+    }
+   },
+   "description": "each has to be there; reads beside them do no harm"
   }
  }
 }

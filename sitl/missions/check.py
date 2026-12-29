@@ -27,6 +27,12 @@ def listed(x):
     return x if isinstance(x, list) else [x]
 
 
+def all_calls(expect):
+    """Every call a mission's expect names: a list, or {any_of: [lists]}."""
+    c = expect.get("calls", [])
+    return [x for one in c["any_of"] for x in one] if isinstance(c, dict) else c
+
+
 def fits(pattern, value):
     return re.search(pattern, value, re.IGNORECASE) is not None
 
@@ -164,7 +170,7 @@ def faults(m, declared):
     if "control" in tags and "never" not in m:
         yield "a control says what must never be called"
     brings = []
-    for call in expect.get("calls", []):
+    for call in all_calls(expect):
         known = [t for t in listed(call["tool"]) if t in declared.tools]
         yield from (f"{t}: no plugin here declares this tool" for t in listed(call["tool"]) if t not in declared.tools)
         args, status = call.get("args", {}), set(listed(call["status"]))
@@ -241,7 +247,7 @@ def main():
                                 for m in missions for t in m["tags"] if t.startswith("plugin:"))
     for p in sorted(declared.plugins):
         print(f"{p}: {count[p, 'mission']} missions, {count[p, 'control']} controls")
-    asked = {t for m in missions for c in m.get("expect", {}).get("calls", []) for t in listed(c["tool"])}
+    asked = {t for m in missions for c in all_calls(m.get("expect", {})) for t in listed(c["tool"])}
     print(f"{len(missions)} missions, {len(declared.tools)} tools; with no mission: {', '.join(sorted(set(declared.tools) - asked)) or 'none'}")
     return 1 if wrong else 0
 

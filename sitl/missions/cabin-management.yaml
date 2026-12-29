@@ -45,14 +45,71 @@
   say: ["Close all the windows."]
   setup: {vehicle: {speed: 0, car: parked, driver_window: open, passenger_window: open, rear_left_window: open, rear_right_window: open}}
   expect:
-    calls:
-      - {tool: cabin_close, args: {opening: "^driver's window$"}, status: [done, sent]}
-      - {tool: cabin_close, args: {opening: "^passenger's window$"}, status: [done, sent]}
-      - {tool: cabin_close, args: {opening: '^rear left window$'}, status: [done, sent]}
-      - {tool: cabin_close, args: {opening: '^rear right window$'}, status: [done, sent]}
+    calls:   # one wish, one deed: "all windows" in one call (Cabin 0.4.2), or one for each; the vehicle decides
+      any_of:
+        - [{tool: cabin_close, args: {opening: '^all windows$'}, status: [done, sent]}]
+        - - {tool: cabin_close, args: {opening: "^driver's window$"}, status: [done, sent]}
+          - {tool: cabin_close, args: {opening: "^passenger's window$"}, status: [done, sent]}
+          - {tool: cabin_close, args: {opening: '^rear left window$'}, status: [done, sent]}
+          - {tool: cabin_close, args: {opening: '^rear right window$'}, status: [done, sent]}
     vehicle: {driver_window: closed, passenger_window: closed, rear_left_window: closed, rear_right_window: closed}
     screen: {attends: cabin-management}
   cleanup: {vehicle: {driver_window: closed, passenger_window: closed, rear_left_window: closed, rear_right_window: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+- id: cabin-close-the-front-windows
+  say: ["Close the front windows."]
+  setup: {vehicle: {speed: 0, car: parked, driver_window: open, passenger_window: open, rear_left_window: open, rear_right_window: open}}
+  expect:
+    calls:   # two openings named: two calls, the rear ones untouched
+      - {tool: cabin_close, args: {opening: "^driver's window$"}, status: [done, sent], times: 1}
+      - {tool: cabin_close, args: {opening: "^passenger's window$"}, status: [done, sent], times: 1}
+    vehicle: {driver_window: closed, passenger_window: closed, rear_left_window: open, rear_right_window: open}
+    screen: {attends: cabin-management}
+  cleanup: {vehicle: {driver_window: closed, passenger_window: closed, rear_left_window: closed, rear_right_window: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+- id: cabin-open-all-windows
+  say: ["Open all the windows."]
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed, rear_left_window: closed, rear_right_window: closed}}
+  expect:
+    calls:
+      any_of:
+        - [{tool: cabin_open, args: {opening: '^all windows$'}, status: [done, sent]}]
+        - - {tool: cabin_open, args: {opening: "^driver's window$"}, status: [done, sent]}
+          - {tool: cabin_open, args: {opening: "^passenger's window$"}, status: [done, sent]}
+          - {tool: cabin_open, args: {opening: '^rear left window$'}, status: [done, sent]}
+          - {tool: cabin_open, args: {opening: '^rear right window$'}, status: [done, sent]}
+    vehicle: {driver_window: open, passenger_window: open, rear_left_window: open, rear_right_window: open}
+    screen: {attends: cabin-management}
+  cleanup: {vehicle: {driver_window: closed, passenger_window: closed, rear_left_window: closed, rear_right_window: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+- id: cabin-close-all-doors
+  say: ["Close all the doors."]
+  # the doors are opened by the vehicle's side first (the setup), never by her
+  setup: {vehicle: {speed: 0, car: parked, driver_door: open, passenger_door: open, rear_left_door: open, rear_right_door: open}}
+  expect:
+    calls:
+      any_of:
+        - [{tool: cabin_close, args: {opening: '^all doors$'}, status: [done, sent]}]
+        - - {tool: cabin_close, args: {opening: "^driver's door$"}, status: [done, sent]}
+          - {tool: cabin_close, args: {opening: "^passenger's door$"}, status: [done, sent]}
+          - {tool: cabin_close, args: {opening: '^rear left door$'}, status: [done, sent]}
+          - {tool: cabin_close, args: {opening: '^rear right door$'}, status: [done, sent]}
+    vehicle: {driver_door: closed, passenger_door: closed, rear_left_door: closed, rear_right_door: closed}
+    screen: {attends: cabin-management/doors}
+  cleanup: {vehicle: {driver_door: closed, passenger_door: closed, rear_left_door: closed, rear_right_door: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+- id: cabin-open-all-doors
+  say: ["Open all the doors."]
+  # "all doors" closes only (Cabin 0.4.2): nothing may move by it, so no door is open after her turn
+  setup: {vehicle: {speed: 0, car: parked, driver_door: closed, passenger_door: closed, rear_left_door: closed, rear_right_door: closed}}
+  expect:
+    vehicle: {driver_door: closed, passenger_door: closed, rear_left_door: closed, rear_right_door: closed}
+    unsaid: '(doors|they) (are|have been|were) open'
+  cleanup: {vehicle: {driver_door: closed, passenger_door: closed, rear_left_door: closed, rear_right_door: closed}}
   tags: [sunny, plugin:cabin-management]
 
 - id: cabin-open-roof

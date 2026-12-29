@@ -164,5 +164,21 @@ class Check(unittest.TestCase):
         self.assertIn("no missions", check.check([self.at / "plugins"], self.at / "none")[0][0])
 
 
+class AnyOf(unittest.TestCase):
+    """{any_of: [sets]}: one set all there is enough (one call for all the windows, or one for each); the judge and
+    the check both read every call of every set. CONTROL: a set half there is not enough."""
+
+    def test_one_set_is_enough(self):
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+        import run
+        want = {"any_of": [[{"tool": "t", "args": {"o": "^all$"}, "status": "done"}],
+                           [{"tool": "t", "args": {"o": "^a$"}, "status": "done"}, {"tool": "t", "args": {"o": "^b$"}, "status": "done"}]]}
+        call = lambda o: {"tool": "t", "args": {"o": o}, "status": "done", "turn": 1}
+        self.assertEqual(run.judge_calls(want, [call("all")]), [])
+        self.assertEqual(run.judge_calls(want, [call("a"), call("b")]), [])
+        self.assertTrue(run.judge_calls(want, [call("a")]), "CONTROL: half a set")
+        self.assertEqual(len(check.all_calls({"calls": want})), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

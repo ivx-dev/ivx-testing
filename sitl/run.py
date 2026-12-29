@@ -451,7 +451,11 @@ def awake_of(lines):
 
 
 def judge_calls(want, calls):
-    """The faults of the calls against the mission's: [] when all are there."""
+    """The faults of the calls against the mission's: [] when all are there. {any_of: [sets]}: [] when one set is all
+    there, else the faults of the set nearest to it."""
+    if isinstance(want, dict):
+        tried = [judge_calls(w, calls) for w in want["any_of"]]
+        return [] if any(not t for t in tried) else min(tried, key=len)
     faults = []
     for w in want:
         tools = w["tool"] if isinstance(w["tool"], list) else [w["tool"]]
