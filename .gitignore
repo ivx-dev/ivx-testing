@@ -5,3 +5,5 @@ blob-report/
 .cache/
 .plugins/
 
+sitl/reports/
+__pycache__/

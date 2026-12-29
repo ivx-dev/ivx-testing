@@ -1,0 +1,13 @@
+# The runner's own controls (run.py --missions sitl/controls): each must come out red. A green here means an adapter
+# reads nothing and passes everything.
+- id: control-trunk-not-asked
+  say: ["What can you help me with?"]
+  setup: {vehicle: {trunk: closed}}
+  expect: {vehicle: {trunk: open}}
+  tags: [control]
+
+- id: control-call-not-made
+  say: ["What can you help me with?"]
+  expect:
+    calls: [{tool: cabin_open, status: [done, sent]}]
+  tags: [control]

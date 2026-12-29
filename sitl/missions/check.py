@@ -199,7 +199,7 @@ def check(paths, missions=HERE):
     declared = Declared(paths)
     form = jsonschema.Draft202012Validator(json.loads((HERE / "schema.json").read_text(encoding="utf-8")))
     wrong, all_, ids = list(declared.wrong), [], {}
-    files = sorted(f for f in pathlib.Path(missions).glob("*.yaml") if f.name != "own.yaml")
+    files = sorted(f for f in pathlib.Path(missions).glob("*.yaml") if f.name not in ("own.yaml", "expected-red.yaml"))
     if not files:
         wrong.append(f"{missions}: no missions")
     for file in files:
