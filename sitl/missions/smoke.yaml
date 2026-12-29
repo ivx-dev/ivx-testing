@@ -1,0 +1,24 @@
+# The first of all: she answers, she reads, she does. With any other scope these run too.
+- id: smoke-she-answers
+  say: ["What can you help me with?"]
+  expect: {said: '\w', awake: true}
+  never: {tool: '^(cabin_open|cabin_close|phone_call|phone_redial|radio_play|web_search)$'}
+  tags: [smoke]
+
+- id: smoke-search
+  say: ["Search the web for what a heat pump is."]
+  expect:
+    calls: [{tool: web_search, args: {query: 'heat pump'}, status: ok}]
+    said: 'heat'
+  tags: [smoke, net, plugin:search]
+
+- id: smoke-open-trunk
+  say: ["Open the trunk."]
+  setup: {vehicle: {speed: 0, car: parked, trunk: closed, trunk_locked: false}}
+  expect:
+    calls: [{tool: cabin_open, args: {opening: '^trunk$'}, status: [done, sent], times: 1}]
+    vehicle: {trunk: open}
+    screen: {attends: cabin-management/doors}
+    said: '\w'
+  cleanup: {vehicle: {trunk: closed}}
+  tags: [smoke, plugin:cabin-management]

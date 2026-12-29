@@ -1,0 +1,11 @@
+# The tools that no plugin declares: her core's own, in Go. In the form of a plugin's tools.yaml, as far as check.py reads
+# it, and kept by hand from nina-car f945c9f. A tool here that she has not is found by the first round, not by the check.
+tools:
+  # her timers, alarms and reminders (nina-narratives, the domain timers; carcore.go voiceTools)
+  - name: home_timers
+    of: timers
+    fields: {intent: {required: true}, minutes: {}, subject: {}, occasion: {}, at: {}, every: {}, number: {}, for_minutes: {}, it: {}}
+  # whatever plays, stopped (carcore/soundstop.go); only with -audio-port, as the car has it
+  - name: sound_stop
+    of: nina
+    fields: {}

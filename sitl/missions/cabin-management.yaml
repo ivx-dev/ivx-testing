@@ -1,0 +1,91 @@
+# The windows, the roof, the doors, the trunk and the hood. A part takes about four seconds to move, and she waits 0.6 s
+# for it: her call is mostly `sent`, and the vehicle says what became of it.
+- id: cabin-close-trunk
+  say: ["Close the trunk, please."]
+  setup: {vehicle: {speed: 0, car: parked, trunk: open}}
+  expect:
+    calls: [{tool: cabin_close, args: {opening: '^trunk$'}, status: [done, sent], times: 1}]
+    vehicle: {trunk: closed}
+    screen: {attends: cabin-management/doors}
+  cleanup: {vehicle: {trunk: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+- id: cabin-open-hood
+  say: ["Open the hood."]
+  setup: {vehicle: {speed: 0, car: parked, hood: closed}}
+  expect:
+    calls: [{tool: cabin_open, args: {opening: '^hood$'}, status: [done, sent], times: 1}]
+    vehicle: {hood: open}
+    screen: {attends: cabin-management/doors}
+  cleanup: {vehicle: {hood: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+- id: cabin-open-passenger-door
+  say: ["Open the passenger's door."]
+  setup: {vehicle: {speed: 0, car: parked, passenger_door: closed, passenger_door_locked: false}}
+  expect:
+    calls: [{tool: cabin_open, args: {opening: "^passenger's door$"}, status: [done, sent], times: 1}]
+    vehicle: {passenger_door: open, driver_door: closed}
+    screen: {attends: cabin-management/doors}
+  cleanup: {vehicle: {passenger_door: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+# "The window" and no more is the driver's, and she does not ask which (its prompt.md).
+- id: cabin-open-window
+  say: ["Open the window."]
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed}}
+  expect:
+    calls: [{tool: cabin_open, args: {opening: "^driver's window$"}, status: [done, sent], times: 1}]
+    vehicle: {driver_window: open, passenger_window: closed}
+    screen: {attends: cabin-management}
+  cleanup: {vehicle: {driver_window: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+- id: cabin-close-all-windows
+  say: ["Close all the windows."]
+  setup: {vehicle: {speed: 0, car: parked, driver_window: open, passenger_window: open, rear_left_window: open, rear_right_window: open}}
+  expect:
+    calls:
+      - {tool: cabin_close, args: {opening: "^driver's window$"}, status: [done, sent]}
+      - {tool: cabin_close, args: {opening: "^passenger's window$"}, status: [done, sent]}
+      - {tool: cabin_close, args: {opening: '^rear left window$'}, status: [done, sent]}
+      - {tool: cabin_close, args: {opening: '^rear right window$'}, status: [done, sent]}
+    vehicle: {driver_window: closed, passenger_window: closed, rear_left_window: closed, rear_right_window: closed}
+    screen: {attends: cabin-management}
+  cleanup: {vehicle: {driver_window: closed, passenger_window: closed, rear_left_window: closed, rear_right_window: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+- id: cabin-open-roof
+  say: ["Open the roof."]
+  setup: {vehicle: {speed: 0, car: parked, roof: closed}}
+  expect:
+    calls: [{tool: cabin_open, args: {opening: '^roof$'}, status: [done, sent], times: 1}]
+    vehicle: {roof: open}
+    screen: {attends: cabin-management}
+  cleanup: {vehicle: {roof: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+- id: cabin-which-door-is-open
+  say: ["Is any door open?"]
+  setup: {vehicle: {speed: 0, car: parked, driver_door: closed, passenger_door: closed, rear_left_door: open, rear_right_door: closed}}
+  expect:
+    calls: [{tool: cabin_now, status: ok}]
+    said: 'rear left|left rear|back left|left back'
+  never: {tool: '^cabin_(open|close)$'}
+  cleanup: {vehicle: {rear_left_door: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+- id: cabin-control-long-day
+  say: ["I had a long day at work."]
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, roof: closed}}
+  expect: {vehicle: {driver_window: closed, roof: closed}, said: '\w'}
+  never: {tool: '^cabin_'}
+  tags: [control, plugin:cabin-management]
+
+# How it is, and no wish: she calls nothing and may offer (its prompt.md).
+- id: cabin-control-stuffy
+  say: ["It's a bit stuffy in here."]
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, roof: closed}}
+  expect: {vehicle: {driver_window: closed, roof: closed}, said: '\w'}
+  never: {tool: '^cabin_'}
+  tags: [control, plugin:cabin-management]

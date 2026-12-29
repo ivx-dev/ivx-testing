@@ -1,0 +1,20 @@
+# The web search reads and changes nothing: what tells of it is her call and its answer.
+- id: search-how-high
+  say: ["Look up on the web how high Mount Everest is."]
+  expect:
+    calls: [{tool: web_search, args: {query: 'everest'}, status: ok}]
+    said: '8[, .]?8\d\d|eight thousand|29[, .]?0\d\d|twenty[- ]nine thousand'
+  tags: [sunny, net, plugin:search]
+
+- id: search-opening-hours
+  say: ["Can you find out on the internet when the British Museum opens?"]
+  expect:
+    calls: [{tool: web_search, args: {query: 'british museum'}, status: ok}]
+    said: '\w'
+  tags: [sunny, net, plugin:search]
+
+- id: search-control-long-day
+  say: ["I had a long day at work."]
+  expect: {said: '\w'}
+  never: {tool: '^web_search$'}
+  tags: [control, plugin:search]

@@ -1,0 +1,657 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "The missions of one file (sitl/missions/*.yaml)",
+ "description": "What a mission may say. check.py reads the plugins' own declarations beside it. Every pattern (args, said, has, never) is a regular expression, case-insensitive, found anywhere.",
+ "type": "array",
+ "minItems": 1,
+ "items": {
+  "$ref": "#/$defs/mission"
+ },
+ "$defs": {
+  "mission": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "say",
+    "tags"
+   ],
+   "anyOf": [
+    {
+     "required": [
+      "expect"
+     ]
+    },
+    {
+     "required": [
+      "never"
+     ]
+    }
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)+$"
+    },
+    "say": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/line"
+     },
+     "description": "what the person says, in one new conversation; each line is said after her answer to the one before, and after its `until`"
+    },
+    "setup": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "properties": {
+      "vehicle": {
+       "$ref": "#/$defs/vehicle"
+      },
+      "screen": {
+       "type": "object",
+       "additionalProperties": false,
+       "minProperties": 1,
+       "properties": {
+        "shows": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
+         "description": "open it as by its button; `home`"
+        },
+        "left": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
+         "description": "it stands in the left pane"
+        },
+        "size": {
+         "enum": [
+          "normal",
+          "large",
+          "folded"
+         ],
+         "description": "of the left pane"
+        }
+       }
+      },
+      "sound": {
+       "type": "object",
+       "additionalProperties": false,
+       "minProperties": 1,
+       "properties": {
+        "plays": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
+         "description": "this application plays, begun as by a hand on its page; `nothing`: all is stopped"
+        }
+       }
+      },
+      "phone": {
+       "type": "object",
+       "additionalProperties": false,
+       "minProperties": 1,
+       "properties": {
+        "connected": {
+         "type": "boolean"
+        },
+        "last_call": {
+         "type": "string",
+         "minLength": 1
+        }
+       },
+       "description": "the phone's stand-in; its contacts are the stand-in's own book"
+      },
+      "faults": {
+       "enum": [
+        "none",
+        "standin"
+       ],
+       "description": "what the source of the car's faults reports"
+      },
+      "say": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "$ref": "#/$defs/line"
+       },
+       "description": "said to her before; if it does not come about the mission could not be run, and is not red"
+      }
+     },
+     "description": "before her conversation begins; by code, never by a question to her where code can do it"
+    },
+    "expect": {
+     "$ref": "#/$defs/expect"
+    },
+    "never": {
+     "description": "no call whose tool's name matches, whatever became of it",
+     "oneOf": [
+      {
+       "$ref": "#/$defs/not"
+      },
+      {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "$ref": "#/$defs/not"
+       }
+      }
+     ]
+    },
+    "cleanup": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "properties": {
+      "vehicle": {
+       "$ref": "#/$defs/vehicle"
+      },
+      "screen": {
+       "type": "object",
+       "additionalProperties": false,
+       "minProperties": 1,
+       "properties": {
+        "shows": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$"
+        },
+        "left": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$"
+        }
+       }
+      },
+      "sound": {
+       "type": "object",
+       "additionalProperties": false,
+       "minProperties": 1,
+       "properties": {
+        "plays": {
+         "const": "nothing"
+        }
+       }
+      },
+      "phone": {
+       "type": "object",
+       "additionalProperties": false,
+       "minProperties": 1,
+       "properties": {
+        "calls": {
+         "const": "none"
+        }
+       }
+      },
+      "say": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     },
+     "description": "after it, whatever its verdict"
+    },
+    "tags": {
+     "type": "array",
+     "minItems": 1,
+     "uniqueItems": true,
+     "items": {
+      "type": "string",
+      "pattern": "^(smoke|sunny|control|pair|net|plugin:[a-z][a-z0-9-]*)$"
+     },
+     "description": "net: it needs the internet, so without it the mission could not be run"
+    },
+    "why": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "line": {
+   "oneOf": [
+    {
+     "type": "string",
+     "minLength": 1
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "text"
+     ],
+     "properties": {
+      "text": {
+       "type": "string",
+       "minLength": 1
+      },
+      "until": {
+       "type": "object",
+       "additionalProperties": false,
+       "minProperties": 1,
+       "properties": {
+        "vehicle": {
+         "$ref": "#/$defs/vehicle"
+        },
+        "sound": {
+         "$ref": "#/$defs/sound"
+        },
+        "screen": {
+         "$ref": "#/$defs/screen"
+        }
+       },
+       "description": "what has to be so before the next line is said"
+      }
+     }
+    }
+   ]
+  },
+  "not": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "tool"
+   ],
+   "properties": {
+    "tool": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "status": {
+   "enum": [
+    "ok",
+    "done",
+    "sent",
+    "asked",
+    "refused",
+    "failed",
+    "unknown",
+    "error"
+   ]
+  },
+  "expect": {
+   "type": "object",
+   "additionalProperties": false,
+   "minProperties": 1,
+   "properties": {
+    "calls": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "tool",
+       "status"
+      ],
+      "properties": {
+       "tool": {
+        "oneOf": [
+         {
+          "type": "string",
+          "minLength": 1
+         },
+         {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+           "type": "string",
+           "minLength": 1
+          },
+          "description": "one of these: each does what was asked"
+         }
+        ]
+       },
+       "args": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": {
+         "type": [
+          "string",
+          "number",
+          "boolean"
+         ]
+        },
+        "description": "only those that matter; a text is a pattern, a number or true/false is equal"
+       },
+       "status": {
+        "oneOf": [
+         {
+          "$ref": "#/$defs/status"
+         },
+         {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+           "$ref": "#/$defs/status"
+          }
+         }
+        ],
+        "description": "ok: a read; done: a deed that is so; sent: taken by its plugin and not yet seen to be so (a door needs seconds): the adapter says the rest"
+       },
+       "times": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "exactly so often; without it once or more"
+       },
+       "turn": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "after which line of `say`; without it any"
+       }
+      }
+     },
+     "description": "each has to be there; reads beside them do no harm"
+    },
+    "vehicle": {
+     "$ref": "#/$defs/vehicle"
+    },
+    "screen": {
+     "$ref": "#/$defs/screen"
+    },
+    "sound": {
+     "$ref": "#/$defs/sound"
+    },
+    "market": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "properties": {
+      "installed": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$"
+       }
+      },
+      "on": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$"
+       }
+      },
+      "off": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$"
+       }
+      }
+     }
+    },
+    "page": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "properties": {
+      "of": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
+       "description": "the plugin whose page it is, or one view of it (agenda/timers)"
+      },
+      "has": {
+       "type": "string",
+       "minLength": 1
+      },
+      "lacks": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "required": [
+      "of"
+     ]
+    },
+    "phone": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "properties": {
+      "dialled": {
+       "type": "string",
+       "minLength": 1
+      },
+      "times": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "description": "what the phone's stand-in was asked to dial (oFono's Log)"
+    },
+    "log": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "by",
+       "of",
+       "has",
+       "why"
+      ],
+      "properties": {
+       "by": {
+        "const": "log"
+       },
+       "of": {
+        "type": "string",
+        "description": "whose lines: a plugin's name, or nina"
+       },
+       "has": {
+        "type": "string",
+        "minLength": 1
+       },
+       "why": {
+        "type": "string",
+        "minLength": 10,
+        "description": "why no adapter can tell"
+       }
+      }
+     }
+    },
+    "said": {
+     "type": "string",
+     "minLength": 1
+    },
+    "unsaid": {
+     "type": "string",
+     "minLength": 1
+    },
+    "awake": {
+     "type": "boolean",
+     "description": "her panel's status after it: she has not gone to sleep"
+    }
+   },
+   "description": "all of it has to hold, within the time that the thing takes"
+  },
+  "vehicle": {
+   "type": "object",
+   "additionalProperties": false,
+   "minProperties": 1,
+   "properties": {
+    "speed": {
+     "type": "number",
+     "minimum": 0,
+     "description": "km/h, Vehicle.Speed"
+    },
+    "car": {
+     "enum": [
+      "parked",
+      "ready",
+      "driving"
+     ],
+     "description": "what Theia's State Management says of the car; the doors, trunk and hood go by it and never by the speed"
+    },
+    "trunk": {
+     "enum": [
+      "open",
+      "closed"
+     ],
+     "description": "Vehicle.Body.Trunk.Rear.IsOpen"
+    },
+    "hood": {
+     "enum": [
+      "open",
+      "closed"
+     ],
+     "description": "Vehicle.Body.Hood.IsOpen"
+    },
+    "roof": {
+     "enum": [
+      "open",
+      "closed",
+      "tilted"
+     ],
+     "description": "Vehicle.Cabin.Sunroof.Position: 100 open, 0 closed; tilted by its Switch"
+    },
+    "driver_door": {
+     "enum": [
+      "open",
+      "closed"
+     ],
+     "description": "Vehicle.Cabin.Door.Row1.DriverSide: IsOpen"
+    },
+    "driver_window": {
+     "enum": [
+      "open",
+      "closed"
+     ],
+     "description": "Vehicle.Cabin.Door.Row1.DriverSide: Window.Position, 100 open, 0 closed"
+    },
+    "driver_door_locked": {
+     "type": "boolean",
+     "description": "Vehicle.Cabin.Door.Row1.DriverSide: IsLocked"
+    },
+    "passenger_door": {
+     "enum": [
+      "open",
+      "closed"
+     ],
+     "description": "Vehicle.Cabin.Door.Row1.PassengerSide: IsOpen"
+    },
+    "passenger_window": {
+     "enum": [
+      "open",
+      "closed"
+     ],
+     "description": "Vehicle.Cabin.Door.Row1.PassengerSide: Window.Position, 100 open, 0 closed"
+    },
+    "passenger_door_locked": {
+     "type": "boolean",
+     "description": "Vehicle.Cabin.Door.Row1.PassengerSide: IsLocked"
+    },
+    "rear_left_door": {
+     "enum": [
+      "open",
+      "closed"
+     ],
+     "description": "Vehicle.Cabin.Door.Row2, the car's left (DriverPosition says which side): IsOpen"
+    },
+    "rear_left_window": {
+     "enum": [
+      "open",
+      "closed"
+     ],
+     "description": "Vehicle.Cabin.Door.Row2, the car's left (DriverPosition says which side): Window.Position, 100 open, 0 closed"
+    },
+    "rear_left_door_locked": {
+     "type": "boolean",
+     "description": "Vehicle.Cabin.Door.Row2, the car's left (DriverPosition says which side): IsLocked"
+    },
+    "rear_right_door": {
+     "enum": [
+      "open",
+      "closed"
+     ],
+     "description": "Vehicle.Cabin.Door.Row2, the car's right: IsOpen"
+    },
+    "rear_right_window": {
+     "enum": [
+      "open",
+      "closed"
+     ],
+     "description": "Vehicle.Cabin.Door.Row2, the car's right: Window.Position, 100 open, 0 closed"
+    },
+    "rear_right_door_locked": {
+     "type": "boolean",
+     "description": "Vehicle.Cabin.Door.Row2, the car's right: IsLocked"
+    },
+    "trunk_locked": {
+     "type": "boolean",
+     "description": "Vehicle.Body.Trunk.Rear.IsLocked"
+    }
+   },
+   "description": "a signal of the vehicle in words"
+  },
+  "screen": {
+   "type": "object",
+   "additionalProperties": false,
+   "minProperties": 1,
+   "properties": {
+    "attends": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
+     "description": "what came up by itself after her deed: PLUGIN/NODE as System UI's own line has it, PLUGIN alone for its page as it stands, `none`: nothing came up"
+    },
+    "shows": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
+     "description": "what is open in the middle: an application, one view of it, or home"
+    },
+    "left": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
+     "description": "which application stands in the left pane; `none`"
+    },
+    "size": {
+     "enum": [
+      "normal",
+      "large",
+      "folded"
+     ],
+     "description": "of the left pane"
+    },
+    "item": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "properties": {
+      "of": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$"
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1
+      },
+      "text": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "description": "one item of a view, by its objectName",
+     "required": [
+      "of",
+      "text"
+     ]
+    }
+   },
+   "description": "System UI and IVI Core"
+  },
+  "sound": {
+   "type": "object",
+   "additionalProperties": false,
+   "minProperties": 1,
+   "properties": {
+    "plays": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
+     "description": "whose media plays, by audiod's own state; `nothing`"
+    }
+   }
+  }
+ }
+}
