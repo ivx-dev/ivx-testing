@@ -17,7 +17,7 @@
   microphone, no speakers, its own run folder and ports. Never a VM that somebody uses.
 - **Everything in it is the real thing**: Theia's tree, IVI Core, System UI, the plugins' processes, the marketplace.
   Only her model is another: in her dialogue settings `models: {mind: "openai:gpt-oss:20b", mind_url:
-  http://10.0.2.2:11434/v1}`, `audio: {device: none}`, `dialog: {start_asleep: false}`. No Gemini key is in the guest,
+  http://10.0.2.2:11434/v1/chat/completions}`, `audio: {device: none}`, `dialog: {start_asleep: false}`. No Gemini key is in the guest,
   and none is needed.
 - The vehicle, the phone, the map, the weather are the stand-ins that the emulator has.
 - One mission at a time: one model on one graphics card.
