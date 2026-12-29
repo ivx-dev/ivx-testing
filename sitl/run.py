@@ -352,8 +352,9 @@ def run_once(stand, m, args, out_dir):
         stand.say(line if isinstance(line, str) else line["text"], new=True)
     if "control" in m.get("tags", []) and "vehicle" in (m.get("expect") or {}):
         # a control's vehicle stays as it was: what no setup set must stand so already, else the run says nothing
-        want = vehicle_wanted(m["expect"]["vehicle"])
-        have = stand.vehicle(list(want))
+        set_up = (setup.get("vehicle") or {}).keys()
+        want = {n: v for n, v in vehicle_wanted(m["expect"]["vehicle"]).items() if n not in set_up}
+        have = stand.vehicle(list(want)) if want else {}
         if have != want:
             return "could not be run", [f"before her turn the vehicle is {have}, not {want}"], {}
     began = stand.now()
