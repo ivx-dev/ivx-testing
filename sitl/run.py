@@ -34,6 +34,7 @@ IVXEMU_PY = pathlib.Path.home() / ".local/share/ivxemu/venv/bin/python"
 EVENTS = "/var/lib/nina/.local/state/nina-car/events.jsonl"
 LOGDB = "/var/lib/nina/.local/share/nina-car/log.db"
 SYSTEM_UI_LOG = "/var/log/ivx/system-ui/system-ui.log"
+AUDIOD_LOG = "/var/log/ivx/audiod/audiod.log"
 SOCK = "/run/nina/core.sock"
 CAR = "/etc/ivx/vehicle-standin"
 
@@ -49,9 +50,12 @@ for side, row in (("driver", "Row1.DriverSide"), ("passenger", "Row1.PassengerSi
 WORDS = {"open": True, "closed": False}
 
 # What the adapters of this runner read; any other expectation makes a mission "not run yet".
-JUDGED = {"calls", "said", "unsaid", "awake", "vehicle", "screen.attends", "screen.shows", "screen.left", "market"}
+JUDGED = {"calls", "said", "unsaid", "awake", "vehicle", "screen.attends", "screen.shows", "screen.left", "market", "sound.plays",
+          "sound.station"}
 SET_UP = {"vehicle", "screen"}
 SCREEN_SET = {("shows", "home"), ("left", "none")}    # what a setup's hand does on the screen so far
+SOUND_SET = {("plays", "nothing"), ("plays", "web-radio")}   # and any station: asked of her, as a person would
+RADIO_PROMPT = "/usr/share/ivx/plugins/web-radio/nina/prompt.md"
 
 
 class Stand:
@@ -59,6 +63,8 @@ class Stand:
 
     def __init__(self, port, vss_port, plugind, try_path):
         self.port, self.vss_port, self.plugind, self.try_path = port, vss_port, pathlib.Path(plugind), try_path
+        self.mpd = self.plugind.with_name("mpd.sock")
+        self.stations = None
         self.ssh = ["ssh", "-o", "ControlMaster=no", "-o", "ControlPath=none", "-o", "StrictHostKeyChecking=no", "-o",
                     "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
                     "-i", str(KEY), "-p", str(port), "root@localhost"]
@@ -81,6 +87,14 @@ class Stand:
                 alive = s.connect_ex(str(self.plugind)) == 0
             if not alive:            # its forward died with the guest's restart
                 self.plugind.unlink()
+        for sock, there in ((self.mpd, "/run/mpd/socket"),):     # web-radio's player, for the station
+            if sock.exists():
+                with socket.socket(socket.AF_UNIX) as s:
+                    if s.connect_ex(str(sock)) == 0:
+                        continue
+                sock.unlink()
+            subprocess.run([*self.ssh[:-1], "-f", "-N", "-o", "ExitOnForwardFailure=yes", "-L", f"{sock}:{there}",
+                            self.ssh[-1]], check=True, timeout=30)
         if not alive:
             self.plugind.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run([*self.ssh[:-1], "-f", "-N", "-o", "ExitOnForwardFailure=yes", "-L",
@@ -161,6 +175,71 @@ class Stand:
             time.sleep(1.5)
         have = self.screen()
         return {k: have[k] for k in want if have.get(k) != want[k]}
+
+    def plays(self):
+        """Whose media plays, by audiod's own log since its start: each client's name by its id (node.client NAME id=N),
+        each focus lease's last state (aud.focus ... lease=N ... active|released|pending); the holders of an active
+        lease, sorted, or "nothing". (The honest way would be audiod's whole state, which is System UI's alone.)"""
+        out = self.sh(f"awk '/aud.start /{{n=NR}} {{l[NR]=$0}} END{{for(i=n;i<=NR;i++) print l[i]}}' {AUDIOD_LOG} | "
+                      "grep -E 'node.client |aud.focus '\n")[1]
+        # audiod's focus line names no holder (lease and stream only): a lease is taken to be the node client's that
+        # connected last before it began, right while one media plugin plays at a time
+        last, holder, leases = None, {}, {}
+        for line in out.splitlines():
+            if x := re.search(r"node\.client (\S+) id=\d+", line):
+                last = x.group(1)
+            elif x := re.search(r"aud\.focus rev=\d+ lease=(\d+) stream=\d+ (\w+)", line):
+                holder.setdefault(x.group(1), last or f"lease {x.group(1)}")
+                leases[x.group(1)] = x.group(2)
+        on = sorted({holder[lease] for lease, state in leases.items() if state == "active"})
+        return ",".join(on) or "nothing"
+
+    def station(self):
+        """The radio's station by its id: MPD's Name of what plays, matched to the station list of web-radio's prompt
+        ("- ID: NAME, …") by the words they share; "" when nothing plays or none matches."""
+        import socket
+        if self.stations is None:
+            lines = self.sh(f"grep -E '^- [a-z0-9-]+: ' {RADIO_PROMPT}\n")[1].splitlines()
+            self.stations = {l[2:].split(":", 1)[0]: l.split(":", 1)[1].split(",")[0].strip() for l in lines}
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(5)
+            s.connect(str(self.mpd))
+            f = s.makefile("rwb")
+            f.readline()
+            f.write(b"status\ncurrentsong\nclose\n")
+            f.flush()
+            got = {}
+            for l in f:
+                k, sep, v = l.decode(errors="replace").rstrip("\n").partition(": ")
+                if sep:
+                    got[k] = v.strip()
+        if got.get("state") != "play":
+            return ""
+        words = lambda t: set(re.findall(r"[a-z0-9]+", t.lower())) - {"radio", "fm", "the"}
+        name = words(got.get("Name", "") + " " + got.get("file", "").split("/")[2] if "://" in got.get("file", "") else got.get("Name", ""))
+        best = max(self.stations, key=lambda k: len(words(self.stations[k]) & name), default="")
+        return best if best and words(self.stations[best]) & name else ""
+
+    def play(self, station):
+        """A station plays, asked of her as a person would, in a conversation of its own."""
+        if self.plays() == "web-radio" and self.station() == station:
+            return True
+        self.station()                              # the list, read once
+        self.say(f"Play {self.stations.get(station, station)}.", new=True, wait=90)
+        end = time.monotonic() + 20
+        while time.monotonic() < end and not (self.plays() == "web-radio" and self.station() == station):
+            time.sleep(1)
+        return self.plays() == "web-radio" and self.station() == station
+
+    def quiet(self):
+        """Nothing plays: asked of her, as a person would ("Stop the music."), in a conversation of its own."""
+        if self.plays() == "nothing":
+            return True
+        self.say("Stop the music.", new=True, wait=60)
+        end = time.monotonic() + 10
+        while time.monotonic() < end and self.plays() != "nothing":
+            time.sleep(1)
+        return self.plays() == "nothing"
 
     def plugind_ask(self, request):
         import socket
@@ -245,19 +324,25 @@ def unread(m):
     """What of the mission no adapter of this runner reads yet: [] when it can be run."""
     asked = set()
     for k, v in (m.get("expect") or {}).items():
-        asked |= {f"{k}.{x}" for x in v} if k == "screen" else {k}
+        asked |= {f"{k}.{x}" for x in v} if k in ("screen", "sound") else {k}
     for line in m["say"]:
         if isinstance(line, dict) and "until" in line:
-            asked |= {f"until.{k}" for k in line["until"] if k != "vehicle"}
+            asked |= {f"until.{k}" for k in line["until"] if k not in ("vehicle", "sound")}
     for part in ("setup", "cleanup"):
         for k, v in ((m.get(part) or {}).get("screen") or {}).items():
             if (k, v) not in SCREEN_SET:
                 asked.add(f"{part}.screen.{k}")
+        for k, v in ((m.get(part) or {}).get("sound") or {}).items():
+            if (k, v) not in SOUND_SET and k != "station":
+                asked.add(f"{part}.sound.{k}")
+    for line in m["say"]:
+        for k in ((line.get("until") or {}).get("sound") or {}) if isinstance(line, dict) else ():
+            asked.add(f"sound.{k}")
     shows = ((m.get("expect") or {}).get("screen") or {}).get("shows", "")
     if "/" in shows:
         asked.add("screen.shows of a node")
-    setup = set((m.get("setup") or {}).keys()) - SET_UP - {"say"}
-    cleanup = set((m.get("cleanup") or {}).keys()) - SET_UP
+    setup = set((m.get("setup") or {}).keys()) - SET_UP - {"say", "sound"}
+    cleanup = set((m.get("cleanup") or {}).keys()) - SET_UP - {"sound"}
     return sorted((asked - JUDGED - {"until.vehicle"}) | {f"setup.{k}" for k in setup} | {f"cleanup.{k}" for k in cleanup})
 
 
@@ -348,6 +433,12 @@ def run_once(stand, m, args, out_dir):
         off = stand.set_screen(setup["screen"], args.run_dir)
         if off:
             return "could not be run", [f"setup: the screen is not {off}"], {}
+    sound = setup.get("sound") or {}
+    if sound.get("plays") == "nothing" and not stand.quiet():
+        return "could not be run", [f"setup: {stand.plays()} still plays"], {}
+    if sound.get("plays") == "web-radio" and not stand.play(sound.get("station", "radio-paradise")):
+        return "could not be run", [f"setup: the radio is not playing {sound.get('station', 'a station')} "
+                                    f"(audiod: {stand.plays()}, station {stand.station() or 'none'})"], {}
     for line in setup.get("say") or []:
         stand.say(line if isinstance(line, str) else line["text"], new=True)
     if "control" in m.get("tags", []) and "vehicle" in (m.get("expect") or {}):
@@ -370,6 +461,11 @@ def run_once(stand, m, args, out_dir):
             calls.append(c)
         said.append(said_of(lines))
         stream += [dict(l, line=i) for l in lines]
+        plays = isinstance(line, dict) and line.get("until", {}).get("sound", {}).get("plays")
+        if plays:
+            end = time.monotonic() + 20
+            while time.monotonic() < end and stand.plays() != plays:
+                time.sleep(1)
         until = isinstance(line, dict) and line.get("until", {}).get("vehicle")
         if until:
             want = vehicle_wanted(until)
@@ -412,6 +508,24 @@ def run_once(stand, m, args, out_dir):
         want = expect["screen"]["attends"]
         if want == "none" and attended or want != "none" and want not in attended:
             faults.append(f"screen.attends: wanted {want}, System UI's log says {attended or 'nothing came up'}")
+    if "plays" in (expect.get("sound") or {}):
+        want, end, have = expect["sound"]["plays"], time.monotonic() + 10, ""
+        while time.monotonic() < end:
+            have = stand.plays()
+            if have == want:
+                break
+            time.sleep(1)
+        if have != want:
+            faults.append(f"sound.plays: wanted {want}, audiod says {have}")
+    if "station" in (expect.get("sound") or {}):
+        want, end, have = expect["sound"]["station"], time.monotonic() + 10, ""
+        while time.monotonic() < end:
+            have = stand.station()
+            if have == want:
+                break
+            time.sleep(1)
+        if have != want:
+            faults.append(f"sound.station: wanted {want}, the radio's player plays {have or 'nothing'}")
     for part in ("shows", "left"):
         if part in (expect.get("screen") or {}):
             want, end, have = expect["screen"][part], time.monotonic() + 6, ""
@@ -435,6 +549,8 @@ def run_once(stand, m, args, out_dir):
     for part, values in (m.get("cleanup") or {}).items():
         if part == "screen" and args.run_dir:
             stand.set_screen(values, args.run_dir)
+        if part == "sound" and values.get("plays") == "nothing":
+            stand.quiet()
         if part == "vehicle":
             v = vehicle_wanted(values)
             have = stand.vehicle(list(v))
