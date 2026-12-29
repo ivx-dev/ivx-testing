@@ -34,6 +34,26 @@ def stub(ssh, port, token):
     return val_pb2_grpc.VALStub(channel), [("authorization", f"Bearer {bearer}")]
 
 
+FIELD = {"BOOLEAN": "bool", "STRING": "string", "INT8": "int32", "INT16": "int32", "INT32": "int32", "INT64": "int64",
+         "UINT8": "uint32", "UINT16": "uint32", "UINT32": "uint32", "UINT64": "uint64", "FLOAT": "float", "DOUBLE": "double"}
+
+
+def typed(s, md, path, text):
+    """The value in the signal's own type, as the Databroker declares it (a window's Position is a Uint8)."""
+    r = s.ListMetadata(val_pb2.ListMetadataRequest(root=path), metadata=md, timeout=5)
+    kind = types_pb2.DataType.Name(r.metadata[0].data_type).removeprefix("DATA_TYPE_") if r.metadata else ""
+    field = FIELD.get(kind)
+    if not field:
+        return value(text)
+    if field == "bool":
+        return types_pb2.Value(bool=text.lower() == "true")
+    if field == "string":
+        return types_pb2.Value(string=text)
+    if field in ("float", "double"):
+        return types_pb2.Value(**{field: float(text)})
+    return types_pb2.Value(**{field: int(float(text))})
+
+
 def value(text):
     """A mission's value as the Databroker's: true/false, a whole number, a number, else text."""
     low = text.lower()
@@ -73,7 +93,7 @@ def main():
     s, md = stub(ssh, a.port, "ivx-cabin-set.token")
     for item in a.items:
         p, _, v = item.partition("=")
-        s.Actuate(val_pb2.ActuateRequest(signal_id=types_pb2.SignalID(path=p), value=value(v)), metadata=md, timeout=10)
+        s.Actuate(val_pb2.ActuateRequest(signal_id=types_pb2.SignalID(path=p), value=typed(s, md, p, v)), metadata=md, timeout=10)
     print(json.dumps({"actuated": [i.partition("=")[0] for i in a.items]}))
     return 0
 

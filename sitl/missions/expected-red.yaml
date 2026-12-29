@@ -1,6 +1,3 @@
 # Missions red for a reason of the stand, not of Nina: run.py reports them apart ("expected red: WHY"), with their
-# faults, and notices when one turns green. A line goes when its reason does.
-- id: smoke-open-trunk
-  why: >-
-    screen.attends: the stand's System UI is the bundle's (first-20261229091500, 4a), which has no attention by
-    plugin.yaml; ivx-hmi main's has it
+# faults, and notices when one turns green. A line goes when its reason does. None now.
+[]

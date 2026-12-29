@@ -229,9 +229,13 @@ def fits(pattern, value):
     return re.search(str(pattern), str(value), re.I) is not None
 
 
+POSITIONS = {"open": 100, "closed": 0}   # a window's and the roof's Position (schema.json); tilted is its Switch
+
+
 def vehicle_wanted(values):
     """{name: the Databroker's value} of a mission's vehicle part; car is State Management's, apart."""
-    return {n: WORDS.get(v, v) for n, v in values.items() if n != "car"}
+    return {n: (POSITIONS.get(v, v) if n.endswith("_window") or n == "roof" else WORDS.get(v, v))
+            for n, v in values.items() if n != "car"}
 
 
 def calls_of(lines):
@@ -347,7 +351,12 @@ def run_once(stand, m, args, out_dir):
         if have != want:
             faults.append(f"vehicle: wanted {want}, it is {have}")
     ui = stand.lines_since(SYSTEM_UI_LOG, ui_from)
-    attended = [x.group(1) for l in ui if (x := re.search(r"attention: ([a-z0-9/_-]+)", l))]
+    # "attention: NODE, after TOOL", or "attention: not NODE, after TOOL: it is there already" (it stood there before
+    # her deed: the screen is on it all the same; kept as "NODE (there already)" in the record)
+    seen = [(x.group(2), bool(x.group(1))) for l in ui if (x := re.search(r"attention: (not )?([a-z0-9/_-]+)", l))
+            if not x.group(1) or "there already" in l]
+    attended = [node for node, _ in seen]
+    record_attended = [node + (" (there already)" if already else "") for node, already in seen]
     if "attends" in (expect.get("screen") or {}):
         want = expect["screen"]["attends"]
         if want == "none" and attended or want != "none" and want not in attended:
@@ -361,7 +370,7 @@ def run_once(stand, m, args, out_dir):
     ended = stand.now()
     record = {"id": m["id"], "file": m["_file"], "words": [l if isinstance(l, str) else l["text"] for l in m["say"]],
               "calls": calls, "reply": reply, "expected": expect, "faults": faults, "stream_failed": failed,
-              "began": began, "ended": ended, "attended": attended}
+              "began": began, "ended": ended, "attended": record_attended}
     for part, values in (m.get("cleanup") or {}).items():
         if part == "vehicle":
             v = vehicle_wanted(values)
@@ -438,7 +447,10 @@ def main():
         verdicts, last = [], None
         for n in range(args.runs):
             t0 = time.monotonic()
-            verdict, faults, record = run_once(stand, m, args, out_dir)
+            try:
+                verdict, faults, record = run_once(stand, m, args, out_dir)
+            except (RuntimeError, OSError, subprocess.SubprocessError) as e:   # an adapter's, not hers: the next mission
+                verdict, faults, record = "could not be run", [f"adapter: {str(e)[-300:]}"], {}
             verdicts.append(verdict)
             last = (faults, record, time.monotonic() - t0)
             if verdict == "green" and n == 0 or verdict == "could not be run":
