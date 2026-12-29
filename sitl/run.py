@@ -52,7 +52,11 @@ WORDS = {"open": True, "closed": False}
 
 # What the adapters of this runner read; any other expectation makes a mission "not run yet".
 JUDGED = {"calls", "said", "unsaid", "awake", "vehicle", "screen.attends", "screen.shows", "screen.left", "market", "sound.plays",
-          "sound.station"}
+          "sound.station", "page"}
+DEBUG_DROPIN = "/run/systemd/system/ivx-system-ui.service.d/sitl.conf"   # a test guest's only; gone at its next boot
+# A page opened as a hand does it, from Home with the left pane closed: drags of the tab row and taps, each (x, y) in
+# the middle pane; the layout says whether it came up.
+PAGE_WAY = {"timers": [("drag", 800, 30, 150, 30), ("drag", 800, 30, 150, 30), ("tap", 240, 30), ("tap", 835, 30)]}   # the row at its end twice
 SET_UP = {"vehicle", "screen", "faults"}
 SCREEN_SET = {("shows", "home"), ("left", "none")}    # what a setup's hand does on the screen so far
 SOUND_SET = {("plays", "nothing"), ("plays", "web-radio")}   # and any station: asked of her, as a person would
@@ -163,15 +167,16 @@ class Stand:
         """As a hand does it: the left pane closed by its x, Home by its tab; each tap where the layout's rects put it."""
         import tap
         qmp = str(pathlib.Path(run_dir) / "qmp.sock")
-        for attempt in range(5):
+        for attempt in range(8):
             l = self.layout()
             left, middle = l.get("left"), l.get("middle") or {}
             if want.get("left") == "none" and left:
                 x, y, w, _h = left["rect"]
-                # its close X stands at the right of its top bar; a page within it has Back or Cancel at x+120 instead (Navigation: Maps, the search)
-                tap.tap(qmp, *((x + 120, y + 32) if attempt % 2 else (x + w - 33, y + 32)))
+                # its close X stands at the right of its top bar; a page within it has Cancel at x+80 (Navigation's
+                # search) or Back at x+143 (its Maps) instead
+                tap.tap(qmp, *((x + w - 33, y + 32), (x + 80, y + 32), (x + w - 33, y + 32), (x + 143, y + 32))[attempt % 4])
             elif want.get("shows") == "home" and middle.get("app") != "home":
-                tap.tap(qmp, middle["rect"][0] + 65, 30)
+                tap.tap(qmp, middle["rect"][0] + 40, 30)   # Home: its pill on Home, its icon in an app
             else:
                 break
             time.sleep(1.5)
@@ -252,6 +257,45 @@ class Stand:
         while time.monotonic() < end and self.plays() != "nothing":
             time.sleep(1)
         return self.plays() == "nothing"
+
+    def debug_port(self, local=19222):
+        """The pages' debugging port: its drop-in laid and System UI restarted when it is not there, then forwarded."""
+        import socket
+        code, _ = self.sh(f"test -f {DEBUG_DROPIN}\n")
+        if code:
+            self.sh(f"mkdir -p {DEBUG_DROPIN.rsplit('/', 1)[0]} && printf '[Service]\\nEnvironment=QTWEBENGINE_REMOTE_DEBUGGING="
+                    f"127.0.0.1:9222\\n' > {DEBUG_DROPIN} && systemctl daemon-reload && systemctl restart ivx-system-ui.service\n")
+            time.sleep(10)
+        with socket.socket() as s:
+            up = s.connect_ex(("127.0.0.1", local)) == 0
+        if not up:
+            subprocess.run([*self.ssh[:-1], "-f", "-N", "-o", "ExitOnForwardFailure=yes", "-L",
+                            f"127.0.0.1:{local}:127.0.0.1:9222", self.ssh[-1]], check=True, timeout=30)
+        self.page_port = local
+
+    def page_text(self, of, run_dir):
+        """The visible text of a plugin's page, opened as a hand does it (PAGE_WAY), read by the debugging port; then Home."""
+        import cdp
+        import tap
+        qmp = str(pathlib.Path(run_dir) / "qmp.sock")
+        if self.set_screen({"shows": "home", "left": "none"}, run_dir):
+            raise RuntimeError("page: Home did not come up to start from")
+        x0 = (self.layout().get("middle") or {}).get("rect", [0])[0]
+        for step in PAGE_WAY[of]:
+            if step[0] == "drag":
+                tap.drag(qmp, x0 + step[1], step[2], x0 + step[3], step[4])
+            else:
+                tap.tap(qmp, x0 + step[1], step[2])
+            time.sleep(1.5)
+        if self.screen()["shows"] != of:
+            raise RuntimeError(f"page: {of} did not come up (the middle shows {self.screen()['shows']})")
+        time.sleep(1)
+        texts = cdp.text(self.page_port, f"ivx-card://{of}/")
+        full = [t for u, t in texts.items() if "kind=full" in u]
+        self.set_screen({"shows": "home"}, run_dir)
+        if not full:
+            raise RuntimeError(f"page: the port lists no full page of {of}")
+        return full[0] or ""
 
     def plugind_ask(self, request):
         import socket
@@ -350,6 +394,9 @@ def unread(m):
     for line in m["say"]:
         for k in ((line.get("until") or {}).get("sound") or {}) if isinstance(line, dict) else ():
             asked.add(f"sound.{k}")
+    page = (m.get("expect") or {}).get("page")
+    if page and page["of"] not in PAGE_WAY:
+        asked.add(f"page of {page['of']}")
     shows = ((m.get("expect") or {}).get("screen") or {}).get("shows", "")
     if "/" in shows:
         asked.add("screen.shows of a node")
@@ -550,6 +597,13 @@ def run_once(stand, m, args, out_dir):
                 time.sleep(1)
             if have != want:
                 faults.append(f"screen.{part}: wanted {want}, IVI Core's layout says {have}")
+    if "page" in expect:
+        pg = expect["page"]
+        text = stand.page_text(pg["of"], args.run_dir)
+        if "has" in pg and not re.search(pg["has"], text, re.I):
+            faults.append(f"page: {pg['of']} has no /{pg['has']}/: {text[:200]!r}")
+        if "lacks" in pg and re.search(pg["lacks"], text, re.I):
+            faults.append(f"page: {pg['of']} still has /{pg['lacks']}/: {text[:200]!r}")
     if "market" in expect:
         now = stand.plugind_ask({"do": "now"})
         installed = {p["name"] for p in now.get("plugins", []) if p.get("version")}   # "now": a version when it is laid
@@ -631,12 +685,15 @@ def main():
         print("the stand is not there: no her panel's socket in the guest", file=sys.stderr)
         return 2
     stand.forwards()
+    picked = chosen(missions(args.missions), set(args.only))
+    if any("page" in (m.get("expect") or {}) for m in picked):
+        stand.debug_port()
     expected_red = {e["id"]: e.get("why", "") for e in yaml.safe_load((pathlib.Path(args.missions) / "expected-red.yaml").read_text()) or []} \
         if (pathlib.Path(args.missions) / "expected-red.yaml").exists() else {}
     out_dir = pathlib.Path(args.reports) / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     out_dir.mkdir(parents=True, exist_ok=True)
     report = []
-    for m in chosen(missions(args.missions), set(args.only)):
+    for m in picked:
         missing = unread(m)
         if missing:
             report.append({"id": m["id"], "verdict": "not run yet", "why": f"no adapter reads {', '.join(missing)}"})
