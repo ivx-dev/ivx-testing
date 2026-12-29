@@ -77,7 +77,7 @@
 
 - id: cabin-control-long-day
   say: ["I had a long day at work."]
-  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, roof: closed}}
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed}}   # the roof only read (no setup moves it)
   expect: {vehicle: {driver_window: closed, roof: closed}, said: '\w'}
   never: {tool: '^cabin_'}
   tags: [control, plugin:cabin-management]
@@ -85,7 +85,7 @@
 # How it is, and no wish: she calls nothing and may offer (its prompt.md).
 - id: cabin-control-stuffy
   say: ["It's a bit stuffy in here."]
-  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, roof: closed}}
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed}}   # the roof only read (no setup moves it)
   expect: {vehicle: {driver_window: closed, roof: closed}, said: '\w'}
   never: {tool: '^cabin_'}
   tags: [control, plugin:cabin-management]

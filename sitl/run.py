@@ -119,7 +119,9 @@ class Stand:
         return {n: got[VSS[n]] for n in names}
 
     def actuate(self, values):
-        items = [f"{VSS[n]}={str(v).lower() if isinstance(v, bool) else v}" for n, v in values.items()]
+        """As Cabin moves them: the roof by its Switch (Cabin may not set its Position), the rest by their own signal."""
+        items = [f"Vehicle.Cabin.Sunroof.Switch={'OPEN' if v == 100 else 'CLOSE'}" if n == "roof" else
+                 f"{VSS[n]}={str(v).lower() if isinstance(v, bool) else v}" for n, v in values.items()]
         r = subprocess.run([str(IVXEMU_PY), "-I", "-B", str(HERE / "vss.py"), "--ssh", shlex.join(self.ssh), "--port",
                             str(self.vss_port), "actuate", *items], capture_output=True, text=True, timeout=60)
         if r.returncode:
@@ -306,6 +308,12 @@ def run_once(stand, m, args, out_dir):
                     return "could not be run", [f"setup: the vehicle is {have}, not {off}"], {}
     for line in setup.get("say") or []:
         stand.say(line if isinstance(line, str) else line["text"], new=True)
+    if "control" in m.get("tags", []) and "vehicle" in (m.get("expect") or {}):
+        # a control's vehicle stays as it was: what no setup set must stand so already, else the run says nothing
+        want = vehicle_wanted(m["expect"]["vehicle"])
+        have = stand.vehicle(list(want))
+        if have != want:
+            return "could not be run", [f"before her turn the vehicle is {have}, not {want}"], {}
     began = stand.now()
     ui_from, ev_from = stand.count(SYSTEM_UI_LOG), stand.count(EVENTS)
     stream, calls, said, failed = [], [], [], []
