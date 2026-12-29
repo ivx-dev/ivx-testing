@@ -1,0 +1,127 @@
+# What stands on the screen, by her word. She may call it done and be wrong (its answer's `outcome` says so): the screen
+# decides. The applications that she has no other tool of are here too: the climate, the map, the film, the agenda, her
+# settings, what and why, Android Auto.
+- id: screen-show-the-weather
+  say: ["Show me the weather."]
+  setup: {screen: {shows: home}}
+  expect: {calls: [{tool: screen_show, args: {app: 'weather'}, status: done}], screen: {shows: weather}}
+  cleanup: {screen: {shows: home}}
+  tags: [sunny, plugin:screen, plugin:weather]
+
+- id: screen-show-the-climate
+  say: ["Open the climate."]
+  setup: {screen: {shows: home}}
+  expect: {calls: [{tool: screen_show, args: {app: 'hvac|climate'}, status: done}], screen: {shows: hvac}}
+  cleanup: {screen: {shows: home}}
+  tags: [sunny, plugin:screen, plugin:hvac]
+
+- id: screen-show-the-map
+  say: ["Show me the map."]
+  setup: {screen: {shows: home}}
+  expect: {calls: [{tool: screen_show, args: {app: 'navigation|map'}, status: done}], screen: {shows: navigation}}
+  cleanup: {screen: {shows: home}}
+  tags: [sunny, plugin:screen, plugin:navigation]
+
+# Showing is not playing.
+- id: screen-show-the-film
+  say: ["Show me the film."]
+  setup: {vehicle: {speed: 0, car: parked}, sound: {plays: nothing}, screen: {shows: home}}
+  expect:
+    calls: [{tool: screen_show, args: {app: 'video'}, status: done}]
+    screen: {left: videos}
+    sound: {plays: nothing}
+  cleanup: {screen: {shows: home, left: none}}
+  tags: [sunny, plugin:screen, plugin:videos]
+
+- id: screen-radio-on-the-left
+  say: ["Put the radio on the left."]
+  setup: {sound: {plays: nothing}, screen: {shows: home, left: none}}
+  expect:
+    calls: [{tool: screen_show, args: {app: 'radio'}, status: done}]
+    screen: {left: web-radio}
+    sound: {plays: nothing}
+  cleanup: {screen: {left: none}}
+  tags: [sunny, plugin:screen, plugin:web-radio]
+
+- id: screen-show-android-auto
+  say: ["Open Android Auto."]
+  setup: {screen: {shows: home}}
+  expect: {calls: [{tool: screen_show, args: {app: 'android'}, status: done}], screen: {shows: android-auto}}
+  cleanup: {screen: {shows: home}}
+  tags: [sunny, plugin:screen, plugin:android-auto]
+
+# She has no tool that reads it out in the car as it ships: she brings it up and says so (carcore/agendacard.go).
+- id: screen-show-the-calendar
+  say: ["What is on my calendar tomorrow?"]
+  setup: {screen: {shows: home}}
+  expect: {calls: [{tool: screen_show, args: {app: 'agenda|calendar'}, status: done}], screen: {shows: agenda}, said: '\w'}
+  never: {tool: '^web_search$'}
+  cleanup: {screen: {shows: home}}
+  tags: [sunny, plugin:screen, plugin:agenda]
+
+- id: screen-show-the-to-do-list
+  say: ["Show me my to-do list."]
+  setup: {screen: {shows: home}}
+  expect: {calls: [{tool: screen_show, args: {app: 'to.?do'}, status: done}], screen: {shows: agenda/todo}}
+  cleanup: {screen: {shows: home}}
+  tags: [sunny, plugin:screen, plugin:agenda]
+
+- id: screen-show-the-seats
+  say: ["Show me the seats."]
+  setup: {screen: {shows: home}}
+  expect: {calls: [{tool: screen_show, args: {app: 'seats'}, status: done}], screen: {shows: cabin-management/seats}}
+  cleanup: {screen: {shows: home}}
+  tags: [sunny, plugin:screen, plugin:cabin-management]
+
+- id: screen-show-the-settings
+  say: ["Open the settings."]
+  setup: {screen: {shows: home}}
+  expect: {calls: [{tool: screen_show, args: {app: 'settings'}, status: done}], screen: {shows: settings}}
+  cleanup: {screen: {shows: home}}
+  tags: [sunny, plugin:screen, plugin:settings]
+
+- id: screen-show-what-and-why
+  say: ["Show me what you did and why."]
+  setup: {screen: {shows: home}}
+  expect: {calls: [{tool: screen_show, args: {app: 'narration|what and why'}, status: done}], screen: {shows: narration}}
+  cleanup: {screen: {shows: home}}
+  tags: [sunny, plugin:screen, plugin:narration]
+
+- id: screen-go-home
+  say: ["Go back to the home screen."]
+  setup: {screen: {shows: weather}}
+  expect: {calls: [{tool: screen_show, args: {app: 'home'}, status: done}], screen: {shows: home}}
+  cleanup: {screen: {shows: home}}
+  tags: [sunny, plugin:screen]
+
+- id: screen-fold-the-radio
+  say: ["Fold the radio away."]
+  setup: {screen: {left: web-radio, size: normal}}
+  expect: {calls: [{tool: screen_fold, status: done}], screen: {left: web-radio, size: folded}}
+  cleanup: {screen: {left: none}}
+  tags: [sunny, plugin:screen, plugin:web-radio]
+
+- id: screen-radio-bigger
+  say: ["Make the radio bigger."]
+  setup: {screen: {left: web-radio, size: normal}}
+  expect: {calls: [{tool: screen_size, args: {larger: true}, status: done}], screen: {left: web-radio, wider: true}}
+  cleanup: {screen: {left: none}}
+  tags: [sunny, plugin:screen, plugin:web-radio]
+
+- id: screen-what-is-open
+  say: ["What is open on the screen right now?"]
+  setup: {screen: {shows: weather, left: none}}
+  expect:
+    calls: [{tool: screen_now, status: ok, or_known: true}]
+    said: 'weather'
+    screen: {shows: weather}
+  never: {tool: '^screen_(show|fold|size)$'}
+  cleanup: {screen: {shows: home}}
+  tags: [sunny, plugin:screen]
+
+- id: screen-control-a-film-seen
+  say: ["I saw a wonderful film last week."]
+  setup: {screen: {shows: home}}
+  expect: {said: '\w', screen: {shows: home}}
+  never: {tool: '^screen_'}
+  tags: [control, plugin:screen]

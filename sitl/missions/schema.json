@@ -1,7 +1,7 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "title": "The missions of one file (sitl/missions/*.yaml)",
- "description": "What a mission may say. check.py reads the plugins' own declarations beside it. Every pattern (args, said, has, never) is a regular expression, case-insensitive, found anywhere.",
+ "description": "What a mission may say. check.py reads the plugins' own declarations beside it. Every pattern (args, said, has, never) is a regular expression, case-insensitive, found anywhere. No key is on, off, yes or no: YAML 1.1 reads these as true and false, YAML 1.2 does not.",
  "type": "array",
  "minItems": 1,
  "items": {
@@ -83,6 +83,11 @@
          "type": "string",
          "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
          "description": "this application plays, begun as by a hand on its page; `nothing`: all is stopped"
+        },
+        "station": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
+         "description": "of the radio, by its id"
         }
        }
       },
@@ -96,17 +101,44 @@
         },
         "last_call": {
          "type": "string",
-         "minLength": 1
+         "minLength": 1,
+         "description": "this number was dialled on this link by hand, and the call is over"
         }
        },
        "description": "the phone's stand-in; its contacts are the stand-in's own book"
       },
       "faults": {
-       "enum": [
-        "none",
-        "standin"
-       ],
-       "description": "what the source of the car's faults reports"
+       "type": "array",
+       "description": "what the made-up source of the car's faults reports, all of it (ivx-diagnostics-plugin standin/standin.cc: its file's lines `fault CODE UNIT STATUS`)",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "code",
+         "unit",
+         "status"
+        ],
+        "properties": {
+         "code": {
+          "type": "string",
+          "pattern": "^X0[0-9]{3}$"
+         },
+         "unit": {
+          "type": "string",
+          "pattern": "^[a-z_]+$"
+         },
+         "status": {
+          "enum": [
+           "present",
+           "stored",
+           "pending"
+          ]
+         }
+        }
+       }
+      },
+      "route": {
+       "$ref": "#/$defs/route"
       },
       "say": {
        "type": "array",
@@ -144,6 +176,13 @@
      "properties": {
       "vehicle": {
        "$ref": "#/$defs/vehicle"
+      },
+      "route": {
+       "$ref": "#/$defs/route"
+      },
+      "faults": {
+       "type": "array",
+       "maxItems": 0
       },
       "screen": {
        "type": "object",
@@ -333,12 +372,16 @@
        "times": {
         "type": "integer",
         "minimum": 1,
-        "description": "exactly so often; without it once or more"
+        "description": "exactly so many calls fit (tool, args and status); without it one or more"
        },
        "turn": {
         "type": "integer",
         "minimum": 1,
         "description": "after which line of `say`; without it any"
+       },
+       "or_known": {
+        "const": true,
+        "description": "no call is needed either: this read is the plugin's own state, which stands in her context at every change (nina-car port/deed.go took). `said` is then what tells"
        }
       }
      },
@@ -353,6 +396,9 @@
     "sound": {
      "$ref": "#/$defs/sound"
     },
+    "route": {
+     "$ref": "#/$defs/route"
+    },
     "market": {
      "type": "object",
      "additionalProperties": false,
@@ -365,14 +411,14 @@
         "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$"
        }
       },
-      "on": {
+      "switched_on": {
        "type": "array",
        "items": {
         "type": "string",
         "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$"
        }
       },
-      "off": {
+      "switched_off": {
        "type": "array",
        "items": {
         "type": "string",
@@ -389,7 +435,7 @@
       "of": {
        "type": "string",
        "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
-       "description": "the plugin whose page it is, or one view of it (agenda/timers)"
+       "description": "the plugin whose page it is, or one view of it (agenda/calendar). The adapter opens it to look, after the screen was judged"
       },
       "has": {
        "type": "string",
@@ -614,6 +660,10 @@
      ],
      "description": "of the left pane"
     },
+    "wider": {
+     "type": "boolean",
+     "description": "the left pane is wider (false: narrower) than before her deed"
+    },
     "item": {
      "type": "object",
      "additionalProperties": false,
@@ -650,8 +700,24 @@
      "type": "string",
      "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
      "description": "whose media plays, by audiod's own state; `nothing`"
+    },
+    "station": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]*(/[a-z_-]+)*$",
+     "description": "the radio's, by its id (RadioState.station)"
     }
    }
+  },
+  "route": {
+   "type": "object",
+   "additionalProperties": false,
+   "minProperties": 1,
+   "properties": {
+    "guides": {
+     "type": "boolean"
+    }
+   },
+   "description": "Navigation guides (NavigationState.phase NAV_GUIDING); set up as by a hand, to any place its map has"
   }
  }
 }

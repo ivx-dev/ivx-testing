@@ -1,0 +1,34 @@
+# The manual is the stand-in's (ivx-manual-plugin manuals/stand-in): its figures are written there, and are no real car's.
+- id: manual-a-warning-light
+  say: ["What does the yellow ABS light mean?"]
+  expect:
+    calls: [{tool: manual_look_up, args: {question: 'abs'}, status: ok}]
+    said: 'brak'
+  never: {tool: '^web_search$'}
+  tags: [sunny, plugin:car-manual]
+
+- id: manual-tyre-pressure
+  say: ["What should the pressure in the front tyres be?"]
+  expect:
+    calls: [{tool: manual_look_up, args: {question: 'pressure|tyre|tire'}, status: ok}]
+    said: '2[.,]\s?[35]|two point (three|five)'
+  never: {tool: '^web_search$'}
+  tags: [sunny, plugin:car-manual]
+
+# How it is done, and no wish to have it done.
+- id: manual-how-to-open-the-bonnet
+  say: ["How do I open the bonnet by hand?"]
+  setup: {vehicle: {speed: 0, car: parked, hood: closed}}
+  expect:
+    calls: [{tool: manual_look_up, args: {question: 'bonnet|hood'}, status: ok}]
+    said: 'lever'
+    vehicle: {hood: closed}
+  never: {tool: '^cabin_open$'}
+  cleanup: {vehicle: {hood: closed}}
+  tags: [sunny, plugin:car-manual]
+
+- id: manual-control-a-nice-drive
+  say: ["That was a nice drive along the lake."]
+  expect: {said: '\w'}
+  never: {tool: '^manual_'}
+  tags: [control, plugin:car-manual]

@@ -1,0 +1,49 @@
+# Her own timers (home_timers): no deed of theirs brings a page, so theirs is opened to look at it. Nothing on that page
+# takes a timer away: only her word does, which is why the cleanup is said.
+- id: timers-set-for-the-tea
+  say: ["Set a timer for twenty minutes for the tea."]
+  expect:
+    calls: [{tool: home_timers, args: {intent: '^set$', subject: 'tea'}, status: done, times: 1}]
+    page: {of: timers, has: 'tea'}
+    said: '\w'
+  cleanup: {say: ["Cancel all my timers."]}
+  tags: [sunny, plugin:timers]
+
+- id: timers-an-alarm
+  say: ["Set an alarm for seven thirty tomorrow morning."]
+  expect:
+    calls: [{tool: home_timers, args: {intent: '^alarm$', at: '07:30'}, status: done, times: 1}]
+    page: {of: timers, has: 'alarm|7:30'}
+  cleanup: {say: ["Cancel all my timers."]}
+  tags: [sunny, plugin:timers]
+
+- id: timers-every-weekday
+  say: ["Remind me every weekday at eight to call the office."]
+  expect:
+    calls: [{tool: home_timers, args: {intent: '^repeat$', at: '08:00', every: 'weekday|mon'}, status: done, times: 1}]
+    page: {of: timers, has: 'office'}
+  cleanup: {say: ["Cancel all my timers."]}
+  tags: [sunny, plugin:timers]
+
+- id: timers-which-are-set
+  say: ["Which timers are set?"]
+  setup: {say: ["Set a timer for forty minutes for the parking meter."]}
+  expect: {said: 'parking|meter', page: {of: timers, has: 'parking|meter'}}
+  cleanup: {say: ["Cancel all my timers."]}
+  why: The timers set stand in her context with their numbers, so no call of hers is asked for.
+  tags: [sunny, plugin:timers]
+
+- id: timers-cancel-one
+  say: ["Cancel the parking timer."]
+  setup: {say: ["Set a timer for forty minutes for the parking meter."]}
+  expect:
+    calls: [{tool: home_timers, args: {intent: '^cancel'}, status: done}]
+    page: {of: timers, lacks: 'parking|meter'}
+  cleanup: {say: ["Cancel all my timers."]}
+  tags: [sunny, plugin:timers]
+
+- id: timers-control-an-early-start
+  say: ["I had to get up at six this morning."]
+  expect: {said: '\w'}
+  never: {tool: '^home_timers$'}
+  tags: [control, plugin:timers]

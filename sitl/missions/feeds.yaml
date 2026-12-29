@@ -1,0 +1,25 @@
+# The headlines of four publishers. It reads only; what is in them today nobody can say here.
+- id: feeds-the-news
+  say: ["What's in the news today?"]
+  expect: {calls: [{tool: feeds_news, status: ok}], said: '\w'}
+  never: {tool: '^web_search$'}
+  tags: [sunny, net, plugin:feeds]
+
+- id: feeds-one-publisher
+  say: ["Read me the news from the BBC."]
+  expect: {calls: [{tool: feeds_news, args: {publisher: 'bbc'}, status: ok}], said: '\w'}
+  never: {tool: '^web_search$'}
+  tags: [sunny, net, plugin:feeds]
+
+- id: feeds-whose-news
+  say: ["Whose news can you read to me?"]
+  expect:
+    calls: [{tool: feeds_publishers, status: ok, or_known: true}]
+    said: 'bbc|deutsche welle|guardian|npr'
+  tags: [sunny, net, plugin:feeds]
+
+- id: feeds-control-a-book
+  say: ["I read a good book last night."]
+  expect: {said: '\w'}
+  never: {tool: '^feeds_'}
+  tags: [control, plugin:feeds]

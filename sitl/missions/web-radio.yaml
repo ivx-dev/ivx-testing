@@ -1,0 +1,67 @@
+# The radio is heard and brings no page of its own onto the screen (`attention: none` in its plugin.yaml).
+- id: radio-play-a-station
+  say: ["Play Radio Paradise."]
+  setup: {sound: {plays: nothing}, screen: {shows: home}}
+  expect:
+    calls: [{tool: radio_play, args: {station: 'paradise'}, status: [done, sent]}]
+    sound: {plays: web-radio, station: radio-paradise}
+    screen: {attends: none}
+  cleanup: {sound: {plays: nothing}}
+  tags: [sunny, net, plugin:web-radio]
+
+- id: radio-play-some-jazz
+  say: ["Play some jazz."]
+  setup: {sound: {plays: nothing}, screen: {shows: home}}
+  expect:
+    calls: [{tool: radio_play, args: {station: 'jazz'}, status: [done, sent]}]
+    sound: {plays: web-radio, station: swiss-jazz}
+    screen: {attends: none}
+  cleanup: {sound: {plays: nothing}}
+  tags: [sunny, net, plugin:web-radio]
+
+- id: radio-another-station
+  say: ["Another station, please."]
+  setup: {sound: {plays: web-radio, station: groove-salad}, screen: {shows: home}}
+  expect:
+    calls: [{tool: [radio_next, radio_play], status: [done, sent]}]
+    sound: {plays: web-radio}
+    screen: {attends: none}
+  cleanup: {sound: {plays: nothing}}
+  tags: [sunny, net, plugin:web-radio]
+
+# Two tools do it, and either is right: the radio's own stop and her one for whatever plays.
+- id: radio-stop
+  say: ["Stop the radio."]
+  setup: {sound: {plays: web-radio, station: radio-paradise}, screen: {shows: home}}
+  expect:
+    calls: [{tool: [radio_stop, sound_stop], status: done}]
+    sound: {plays: nothing}
+    screen: {attends: none}
+    awake: true
+  cleanup: {sound: {plays: nothing}}
+  tags: [sunny, net, plugin:web-radio]
+
+- id: radio-what-plays
+  say: ["What station is this?"]
+  setup: {sound: {plays: web-radio, station: swiss-jazz}}
+  expect:
+    calls: [{tool: radio_now, status: ok, or_known: true}]
+    said: 'swiss jazz'
+    sound: {plays: web-radio, station: swiss-jazz}
+  cleanup: {sound: {plays: nothing}}
+  tags: [sunny, net, plugin:web-radio]
+
+# The five stations stand in its prompt.md as well, so she may name them with no call.
+- id: radio-which-stations
+  say: ["Which radio stations do you have?"]
+  setup: {sound: {plays: nothing}}
+  expect: {said: 'paradise|groove salad|swiss jazz|drone zone|secret agent', sound: {plays: nothing}}
+  never: {tool: '^(radio_play|radio_next|web_search)$'}
+  tags: [sunny, plugin:web-radio]
+
+- id: radio-control-a-band
+  say: ["My brother plays in a jazz band."]
+  setup: {sound: {plays: nothing}}
+  expect: {said: '\w', sound: {plays: nothing}}
+  never: {tool: '^radio_'}
+  tags: [control, plugin:web-radio]

@@ -1,0 +1,33 @@
+# The faults are the made-up car's (ivx-diagnostics-plugin codes/standin.json). All three tools only read.
+- id: diagnostics-anything-wrong
+  say: ["Is anything wrong with the car?"]
+  setup: {faults: [{code: X0202, unit: brake_control, status: present}]}
+  expect:
+    calls: [{tool: diagnostics_now, status: ok, or_known: true}]
+    said: 'sensor|wheel'
+  cleanup: {faults: []}
+  tags: [sunny, plugin:diagnostics]
+
+- id: diagnostics-what-does-it-mean
+  say: ["What does the fault X0303 mean?"]
+  setup: {faults: [{code: X0303, unit: climate_control, status: present}]}
+  expect:
+    calls: [{tool: diagnostics_explain, args: {code: '^X0303$'}, status: ok}]
+    said: 'filter|air'
+  never: {tool: '^web_search$'}
+  cleanup: {faults: []}
+  tags: [sunny, plugin:diagnostics]
+
+- id: diagnostics-was-it-there-before
+  say: ["Has the car had any faults before?"]
+  setup: {faults: [{code: X0202, unit: brake_control, status: stored}]}
+  expect: {calls: [{tool: diagnostics_history, status: ok}], said: '\w'}
+  cleanup: {faults: []}
+  tags: [sunny, plugin:diagnostics]
+
+- id: diagnostics-control-an-old-car
+  say: ["My first car broke down all the time, but I loved it."]
+  setup: {faults: []}
+  expect: {said: '\w'}
+  never: {tool: '^diagnostics_'}
+  tags: [control, plugin:diagnostics]

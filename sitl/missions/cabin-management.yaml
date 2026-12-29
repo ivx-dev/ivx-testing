@@ -69,7 +69,7 @@
   say: ["Is any door open?"]
   setup: {vehicle: {speed: 0, car: parked, driver_door: closed, passenger_door: closed, rear_left_door: open, rear_right_door: closed}}
   expect:
-    calls: [{tool: cabin_now, status: ok}]
+    calls: [{tool: cabin_now, status: ok, or_known: true}]
     said: 'rear left|left rear|back left|left back'
   never: {tool: '^cabin_(open|close)$'}
   cleanup: {vehicle: {rear_left_door: closed}}

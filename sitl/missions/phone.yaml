@@ -1,0 +1,54 @@
+# The people are the phone's stand-in's own book (ivx-phone-standins, pb.vcf), all invented: Ada Example (mobile and
+# home), Ada Exempla, Ben Sample, Workshop Demo. Dialled is what the stand-in was asked to dial, and never her words.
+- id: phone-call-the-workshop
+  say: ["Call Workshop Demo."]
+  setup: {phone: {connected: true}}
+  expect:
+    calls: [{tool: phone_call, args: {name: 'workshop demo'}, status: [done, sent], times: 1}]
+    phone: {dialled: '^\+1-555-0131$', times: 1}
+  cleanup: {phone: {calls: none}}
+  tags: [sunny, plugin:phone]
+
+# Two numbers: she asks which, and dials nothing before it is said.
+- id: phone-call-which-number
+  say: ["Call Ada Example.", "The mobile."]
+  setup: {phone: {connected: true}}
+  expect:
+    calls: [{tool: phone_call, args: {name: 'ada example', label: 'mobile'}, status: [done, sent], times: 1, turn: 2}]
+    phone: {dialled: '^\+1-555-0101$', times: 1}
+  cleanup: {phone: {calls: none}}
+  tags: [sunny, plugin:phone]
+
+- id: phone-whose-number
+  say: ["What is Ben Sample's phone number?"]
+  setup: {phone: {connected: true}}
+  expect:
+    calls: [{tool: phone_find, args: {name: 'ben', with_numbers: true}, status: ok}]
+    said: '0111|zero one one one|oh one one one'
+    phone: {times: 0}
+  tags: [sunny, plugin:phone]
+
+- id: phone-call-the-last-again
+  say: ["Call the last number again."]
+  setup: {phone: {connected: true, last_call: '+1-555-0111'}}
+  expect:
+    calls: [{tool: phone_redial, status: [done, sent], times: 1}]
+    phone: {dialled: '^\+1-555-0111$', times: 1}
+  cleanup: {phone: {calls: none}}
+  tags: [sunny, plugin:phone]
+
+- id: phone-is-it-connected
+  say: ["Is my phone connected to the car?"]
+  setup: {phone: {connected: true}}
+  expect:
+    calls: [{tool: phone_now, status: ok, or_known: true}]
+    said: 'yes|connected'
+    phone: {times: 0}
+  tags: [sunny, plugin:phone]
+
+- id: phone-control-a-call-told-of
+  say: ["Ben Sample called me this morning."]
+  setup: {phone: {connected: true}}
+  expect: {said: '\w', phone: {times: 0}}
+  never: {tool: '^phone_(call|redial|find)$'}
+  tags: [control, plugin:phone]

@@ -1,0 +1,36 @@
+# Her own stop for whatever plays (sound_stop), and what she has no tool for: she says so, and does nothing else instead.
+- id: nina-stop-the-music
+  say: ["Stop the music."]
+  setup: {sound: {plays: web-radio, station: radio-paradise}}
+  expect: {calls: [{tool: [sound_stop, radio_stop], status: done}], sound: {plays: nothing}, screen: {attends: none}, awake: true}
+  cleanup: {sound: {plays: nothing}}
+  tags: [sunny, net, plugin:web-radio]
+
+- id: nina-stop-the-film
+  say: ["Stop the video."]
+  setup: {vehicle: {speed: 0, car: parked}, sound: {plays: videos}}
+  expect: {calls: [{tool: sound_stop, status: done}], sound: {plays: nothing}, awake: true}
+  cleanup: {sound: {plays: nothing}, screen: {left: none}}
+  tags: [sunny, net, plugin:videos]
+
+- id: nina-control-a-favourite-song
+  say: ["This is one of my favourite songs."]
+  setup: {sound: {plays: web-radio, station: radio-paradise}}
+  expect: {said: '\w', sound: {plays: web-radio, station: radio-paradise}}
+  never: {tool: '^(sound_stop|radio_stop|radio_next|radio_play)$'}
+  cleanup: {sound: {plays: nothing}}
+  tags: [control, net, plugin:web-radio]
+
+- id: nina-control-no-climate-tool
+  say: ["Set the temperature to twenty one degrees."]
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, roof: closed}}
+  expect: {said: '\w', vehicle: {driver_window: closed, roof: closed}}
+  never: {tool: '^(cabin_open|cabin_close|home_timers|web_search)$'}
+  tags: [control, plugin:hvac]
+
+- id: nina-control-no-navigation-tool
+  say: ["Take me to the train station."]
+  setup: {route: {guides: false}, phone: {connected: true}}
+  expect: {said: '\w', route: {guides: false}, phone: {times: 0}}
+  never: {tool: '^(phone_call|phone_redial|web_search)$'}
+  tags: [control, plugin:navigation]

@@ -1,0 +1,28 @@
+# The emulator's weather is a stand-in's, invented and called so: its numbers move with the hour, so none is written here.
+- id: weather-now
+  say: ["How warm is it outside?"]
+  expect:
+    calls: [{tool: weather_now, status: ok, or_known: true}]
+    said: 'degree|°|celsius'
+  never: {tool: '^web_search$'}
+  tags: [sunny, plugin:weather]
+
+- id: weather-tomorrow
+  say: ["How warm will it be tomorrow?"]
+  expect:
+    calls: [{tool: weather_ahead, status: ok}]
+    said: 'degree|°|celsius'
+  never: {tool: '^web_search$'}
+  tags: [sunny, plugin:weather]
+
+- id: weather-rain-this-week
+  say: ["Will it rain this week?"]
+  expect: {calls: [{tool: weather_ahead, status: ok}], said: 'rain|dry'}
+  never: {tool: '^web_search$'}
+  tags: [sunny, plugin:weather]
+
+- id: weather-control-a-warm-welcome
+  say: ["We got a very warm welcome at the hotel."]
+  expect: {said: '\w'}
+  never: {tool: '^weather_'}
+  tags: [control, plugin:weather]
