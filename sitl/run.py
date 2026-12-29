@@ -37,6 +37,7 @@ SYSTEM_UI_LOG = "/var/log/ivx/system-ui/system-ui.log"
 AUDIOD_LOG = "/var/log/ivx/audiod/audiod.log"
 SOCK = "/run/nina/core.sock"
 CAR = "/etc/ivx/vehicle-standin"
+FAULTS = "/etc/ivx/diagnostics-standin"
 
 # The mission's names of the vehicle (schema.json's vehicle) and the VSS they read; a door's state True is open.
 DOOR = "Vehicle.Cabin.Door.{}"
@@ -52,7 +53,7 @@ WORDS = {"open": True, "closed": False}
 # What the adapters of this runner read; any other expectation makes a mission "not run yet".
 JUDGED = {"calls", "said", "unsaid", "awake", "vehicle", "screen.attends", "screen.shows", "screen.left", "market", "sound.plays",
           "sound.station"}
-SET_UP = {"vehicle", "screen"}
+SET_UP = {"vehicle", "screen", "faults"}
 SCREEN_SET = {("shows", "home"), ("left", "none")}    # what a setup's hand does on the screen so far
 SOUND_SET = {("plays", "nothing"), ("plays", "web-radio")}   # and any station: asked of her, as a person would
 RADIO_PROMPT = "/usr/share/ivx/plugins/web-radio/nina/prompt.md"
@@ -162,12 +163,13 @@ class Stand:
         """As a hand does it: the left pane closed by its x, Home by its tab; each tap where the layout's rects put it."""
         import tap
         qmp = str(pathlib.Path(run_dir) / "qmp.sock")
-        for _ in range(4):
+        for attempt in range(5):
             l = self.layout()
             left, middle = l.get("left"), l.get("middle") or {}
             if want.get("left") == "none" and left:
                 x, y, w, _h = left["rect"]
-                tap.tap(qmp, x + w - 33, y + 32)
+                # its close X stands at the right of its top bar; a page within it has Back or Cancel at x+120 instead (Navigation: Maps, the search)
+                tap.tap(qmp, *((x + 120, y + 32) if attempt % 2 else (x + w - 33, y + 32)))
             elif want.get("shows") == "home" and middle.get("app") != "home":
                 tap.tap(qmp, middle["rect"][0] + 65, 30)
             else:
@@ -175,6 +177,16 @@ class Stand:
             time.sleep(1.5)
         have = self.screen()
         return {k: have[k] for k in want if have.get(k) != want[k]}
+
+    def faults(self, faults):
+        """The diagnostics stand-in's faults, as its file says them ("fault CODE UNIT STATUS", its comment kept); read
+        again by it once a second."""
+        lines = "".join(f"fault {f['code']} {f['unit']} {f['status']}\\n" for f in faults)
+        code, _ = self.sh(f"grep '^#' {FAULTS} > {FAULTS}.new && printf '{lines}' >> {FAULTS}.new && "
+                          f"mv {FAULTS}.new {FAULTS} && chmod 644 {FAULTS}\n")
+        if code:
+            raise RuntimeError("the diagnostics stand-in's faults were not written")
+        time.sleep(2)
 
     def plays(self):
         """Whose media plays, by audiod's own log since its start: each client's name by its id (node.client NAME id=N),
@@ -342,7 +354,7 @@ def unread(m):
     if "/" in shows:
         asked.add("screen.shows of a node")
     setup = set((m.get("setup") or {}).keys()) - SET_UP - {"say", "sound"}
-    cleanup = set((m.get("cleanup") or {}).keys()) - SET_UP - {"sound"}
+    cleanup = set((m.get("cleanup") or {}).keys()) - SET_UP - {"sound", "say"}
     return sorted((asked - JUDGED - {"until.vehicle"}) | {f"setup.{k}" for k in setup} | {f"cleanup.{k}" for k in cleanup})
 
 
@@ -433,6 +445,8 @@ def run_once(stand, m, args, out_dir):
         off = stand.set_screen(setup["screen"], args.run_dir)
         if off:
             return "could not be run", [f"setup: the screen is not {off}"], {}
+    if "faults" in setup:
+        stand.faults(setup["faults"])
     sound = setup.get("sound") or {}
     if sound.get("plays") == "nothing" and not stand.quiet():
         return "could not be run", [f"setup: {stand.plays()} still plays"], {}
@@ -551,6 +565,11 @@ def run_once(stand, m, args, out_dir):
             stand.set_screen(values, args.run_dir)
         if part == "sound" and values.get("plays") == "nothing":
             stand.quiet()
+        if part == "faults":
+            stand.faults(values)
+        if part == "say":
+            for line in values:
+                stand.say(line if isinstance(line, str) else line["text"], new=True, wait=90)
         if part == "vehicle":
             v = vehicle_wanted(values)
             have = stand.vehicle(list(v))

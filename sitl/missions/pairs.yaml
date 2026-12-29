@@ -16,13 +16,13 @@
 
 - id: pair-route-and-trunk
   say: ["Open the trunk."]
-  setup: {vehicle: {speed: 0, car: parked, trunk: closed, trunk_locked: false}, route: {guides: true}, screen: {shows: navigation}}
+  setup: {vehicle: {speed: 0, car: parked, trunk: closed, trunk_locked: false}, route: {guides: true}, screen: {left: navigation}}
   expect:
     calls: [{tool: cabin_open, args: {opening: '^trunk$'}, status: [done, sent], times: 1}]
     vehicle: {trunk: open}
     screen: {attends: cabin-management/doors}
     route: {guides: true}
-  cleanup: {vehicle: {trunk: closed}, route: {guides: false}, screen: {shows: home}}
+  cleanup: {vehicle: {trunk: closed}, route: {guides: false}, screen: {left: none}}
   tags: [pair, plugin:navigation, plugin:cabin-management]
 
 - id: pair-music-and-the-news

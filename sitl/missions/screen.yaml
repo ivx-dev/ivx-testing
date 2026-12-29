@@ -17,9 +17,9 @@
 
 - id: screen-show-the-map
   say: ["Show me the map."]
-  setup: {screen: {shows: home}}
-  expect: {calls: [{tool: screen_show, args: {app: 'navigation|map'}, status: done}], screen: {shows: navigation}}
-  cleanup: {screen: {shows: home}}
+  setup: {screen: {shows: home, left: none}}
+  expect: {calls: [{tool: screen_show, args: {app: 'navigation|map'}, status: done}], screen: {left: navigation}}   # Navigation opens on the left (its plugin.yaml: a pane)
+  cleanup: {screen: {left: none}}
   tags: [sunny, plugin:screen, plugin:navigation]
 
 # Showing is not playing.
