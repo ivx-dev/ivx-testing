@@ -28,6 +28,7 @@ import time
 import yaml
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))      # tap.py beside it (python3 -I leaves the script's folder out)
 KEY = pathlib.Path.home() / ".local/share/ivxemu/ssh/id_ed25519"
 IVXEMU_PY = pathlib.Path.home() / ".local/share/ivxemu/venv/bin/python"
 EVENTS = "/var/lib/nina/.local/state/nina-car/events.jsonl"
@@ -48,8 +49,9 @@ for side, row in (("driver", "Row1.DriverSide"), ("passenger", "Row1.PassengerSi
 WORDS = {"open": True, "closed": False}
 
 # What the adapters of this runner read; any other expectation makes a mission "not run yet".
-JUDGED = {"calls", "said", "unsaid", "awake", "vehicle", "screen.attends", "market"}
-SET_UP = {"vehicle"}
+JUDGED = {"calls", "said", "unsaid", "awake", "vehicle", "screen.attends", "screen.shows", "screen.left", "market"}
+SET_UP = {"vehicle", "screen"}
+SCREEN_SET = {("shows", "home"), ("left", "none")}    # what a setup's hand does on the screen so far
 
 
 class Stand:
@@ -132,6 +134,33 @@ class Stand:
         code, _ = self.sh(f"sed -i 's/^car .*/car {state}/' {CAR} && grep -qx 'car {state}' {CAR}\n")
         if code:
             raise RuntimeError(f"the car was not told it is {state}")
+
+    def layout(self):
+        """IVI Core's layout as System UI logs it at each change: {left, middle: {app, rect}, nina}."""
+        out = self.sh(f"grep 'layout {{' {SYSTEM_UI_LOG} | tail -1\n")[1]
+        return json.loads(out.split("layout ", 1)[1]) if "layout " in out else {}
+
+    def screen(self):
+        l = self.layout()
+        return {"shows": (l.get("middle") or {}).get("app", ""), "left": (l.get("left") or {}).get("app", "none")}
+
+    def set_screen(self, want, run_dir):
+        """As a hand does it: the left pane closed by its x, Home by its tab; each tap where the layout's rects put it."""
+        import tap
+        qmp = str(pathlib.Path(run_dir) / "qmp.sock")
+        for _ in range(4):
+            l = self.layout()
+            left, middle = l.get("left"), l.get("middle") or {}
+            if want.get("left") == "none" and left:
+                x, y, w, _h = left["rect"]
+                tap.tap(qmp, x + w - 33, y + 32)
+            elif want.get("shows") == "home" and middle.get("app") != "home":
+                tap.tap(qmp, middle["rect"][0] + 65, 30)
+            else:
+                break
+            time.sleep(1.5)
+        have = self.screen()
+        return {k: have[k] for k in want if have.get(k) != want[k]}
 
     def plugind_ask(self, request):
         import socket
@@ -220,6 +249,13 @@ def unread(m):
     for line in m["say"]:
         if isinstance(line, dict) and "until" in line:
             asked |= {f"until.{k}" for k in line["until"] if k != "vehicle"}
+    for part in ("setup", "cleanup"):
+        for k, v in ((m.get(part) or {}).get("screen") or {}).items():
+            if (k, v) not in SCREEN_SET:
+                asked.add(f"{part}.screen.{k}")
+    shows = ((m.get("expect") or {}).get("screen") or {}).get("shows", "")
+    if "/" in shows:
+        asked.add("screen.shows of a node")
     setup = set((m.get("setup") or {}).keys()) - SET_UP - {"say"}
     cleanup = set((m.get("cleanup") or {}).keys()) - SET_UP
     return sorted((asked - JUDGED - {"until.vehicle"}) | {f"setup.{k}" for k in setup} | {f"cleanup.{k}" for k in cleanup})
@@ -306,6 +342,12 @@ def run_once(stand, m, args, out_dir):
                 have = stand.vehicle(list(off))
                 if any(have[n] != x for n, x in off.items()):
                     return "could not be run", [f"setup: the vehicle is {have}, not {off}"], {}
+    if "screen" in setup:
+        if not args.run_dir:
+            return "could not be run", ["setup: a screen to set and no --run-dir (the hand's monitor)"], {}
+        off = stand.set_screen(setup["screen"], args.run_dir)
+        if off:
+            return "could not be run", [f"setup: the screen is not {off}"], {}
     for line in setup.get("say") or []:
         stand.say(line if isinstance(line, str) else line["text"], new=True)
     if "control" in m.get("tags", []) and "vehicle" in (m.get("expect") or {}):
@@ -369,6 +411,16 @@ def run_once(stand, m, args, out_dir):
         want = expect["screen"]["attends"]
         if want == "none" and attended or want != "none" and want not in attended:
             faults.append(f"screen.attends: wanted {want}, System UI's log says {attended or 'nothing came up'}")
+    for part in ("shows", "left"):
+        if part in (expect.get("screen") or {}):
+            want, end, have = expect["screen"][part], time.monotonic() + 6, ""
+            while time.monotonic() < end:
+                have = stand.screen()[part]
+                if have == want:
+                    break
+                time.sleep(1)
+            if have != want:
+                faults.append(f"screen.{part}: wanted {want}, IVI Core's layout says {have}")
     if "market" in expect:
         now = stand.plugind_ask({"do": "now"})
         installed = {p["name"] for p in now.get("plugins", []) if p.get("version")}   # "now": a version when it is laid
@@ -380,6 +432,8 @@ def run_once(stand, m, args, out_dir):
               "calls": calls, "reply": reply, "expected": expect, "faults": faults, "stream_failed": failed,
               "began": began, "ended": ended, "attended": record_attended}
     for part, values in (m.get("cleanup") or {}).items():
+        if part == "screen" and args.run_dir:
+            stand.set_screen(values, args.run_dir)
         if part == "vehicle":
             v = vehicle_wanted(values)
             have = stand.vehicle(list(v))
