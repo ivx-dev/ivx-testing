@@ -58,12 +58,29 @@ def test_a_path_not_recorded_is_named():
     assert "not in the record" in moves.judge(rec((1, DOOR, False)), 3, {TRUNK: True}, DEEDS)[0]
 
 
-def test_load_sorts_and_skips_other_lines():
-    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as f:
-        f.write(json.dumps({"t": 5, "path": TRUNK, "value": True}) + "\n")
-        f.write(json.dumps({"unknown": "Vehicle.No.Such"}) + "\n\n")
-        f.write(json.dumps({"t": 1, "path": TRUNK, "value": False}) + "\n")
-    assert [r["t"] for r in moves.load(f.name)] == [1, 5]
+def test_csv_round_trip_in_kuksa_form():
+    """The record as kuksa-csv-provider writes and plays it: field,signal,value,delay; a row's delay is the time to the
+    next; the start's time in the .json; a value-less path has no row; a target row is never a change of the car."""
+    import csv
+    import pathlib
+    with tempfile.TemporaryDirectory() as d:
+        f = pathlib.Path(d) / "vehicle.csv"
+        rec = moves.Record(f)
+        rec.unknown("Vehicle.No.Such")
+        for t, p, v in ((100.0, TRUNK, False), (100.0, DOOR, False), (100.0, TEMP, None), (102.5, TRUNK, True),
+                        (103.0, TEMP, 21.5)):
+            rec.add(t, p, v)
+        rec.close("stopped")
+        lines = list(csv.reader(f.open()))
+        assert lines[0] == ["field", "signal", "value", "delay"]
+        assert lines[1:] == [["current", TRUNK, "false", "0.000"], ["current", DOOR, "false", "2.500"],
+                             ["current", TRUNK, "true", "0.500"], ["current", TEMP, "21.5", "0"]]
+        assert json.loads(f.with_suffix(".json").read_text()) == {"start": 100.0, "unknown": ["Vehicle.No.Such"], "ended": "stopped"}
+        with f.open("a") as g:
+            g.write(f"target,{DOOR},true,0\n")
+        assert moves.load(f) == [{"t": 100.0, "path": TRUNK, "value": False}, {"t": 100.0, "path": DOOR, "value": False},
+                                 {"t": 102.5, "path": TRUNK, "value": True}, {"t": 103.0, "path": TEMP, "value": 21.5}]
+        assert moves.judge(moves.load(f), 101, {TRUNK: True}, DEEDS) == []
 
 
 def test_readings_paths_as_the_car_reads_them():

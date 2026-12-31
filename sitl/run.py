@@ -761,14 +761,14 @@ def run_once(stand, m, args, out_dir):
     ui_from, ev_from = stand.count(SYSTEM_UI_LOG), stand.count(EVENTS)
     recorder, moves_file = None, None
     if args.record:   # every change of the car's signals for the whole run, beside the dialogue (kuksa-probe.md, part 1)
-        moves_file = out_dir / m["id"] / f"run-{int(began)}" / "vehicle.jsonl"
+        moves_file = out_dir / m["id"] / f"run-{int(began)}" / "vehicle.csv"
         moves_file.parent.mkdir(parents=True, exist_ok=True)
         paths = sorted(mission_paths(m) | DEEDS | (readings_paths(args.readings) if args.readings else set()))
         recorder = subprocess.Popen([str(IVXEMU_PY), "-I", "-B", str(HERE / "vss.py"), "--ssh", shlex.join(stand.ssh),
                                      "--port", str(stand.vss_port), "--host", args.broker, "record", str(moves_file), *paths],
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         end = time.monotonic() + 10   # its first message: each path's value at the start
-        while time.monotonic() < end and not (moves_file.exists() and any('"path"' in l for l in moves_file.open())):
+        while time.monotonic() < end and not moves_file.with_suffix(".json").exists():   # its first row came
             time.sleep(0.3)
     sent_at = time.time()   # this machine's clock, as the record's: a move after this can be hers, none before
     stream, calls, said, failed, said_at = [], [], [], [], {}

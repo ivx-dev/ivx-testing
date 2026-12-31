@@ -18,10 +18,9 @@ def test_rows_from_a_subscription_message():
     m.entries["Vehicle.Body.Trunk.Rear.IsOpen"].value.bool = True
     m.entries["Vehicle.Speed"].value.float = 12.5
     m.entries["Vehicle.Cabin.Door.Row1.DriverSide.Window.Position"].CopyFrom(types_pb2.Datapoint())   # no value yet
-    assert vss.rows(m.entries, 7.0) == [
-        {"t": 7.0, "path": "Vehicle.Body.Trunk.Rear.IsOpen", "value": True},
-        {"t": 7.0, "path": "Vehicle.Cabin.Door.Row1.DriverSide.Window.Position", "value": None},
-        {"t": 7.0, "path": "Vehicle.Speed", "value": 12.5}]
+    assert vss.rows(m.entries, 7.0) == [(7.0, "Vehicle.Body.Trunk.Rear.IsOpen", True),
+                                        (7.0, "Vehicle.Cabin.Door.Row1.DriverSide.Window.Position", None),
+                                        (7.0, "Vehicle.Speed", 12.5)]
 
 
 if __name__ == "__main__":

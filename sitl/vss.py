@@ -2,18 +2,19 @@
 
     python vss.py --ssh 'ssh ... root@localhost' --port 15610 get PATH...      a JSON object {PATH: value or null}
     python vss.py --ssh '...' --port 15610 actuate PATH=VALUE...             each asked of the car, as a plugin asks it
-    python vss.py --ssh '...' --port 15610 record OUT.jsonl PATH...          every change, until TERM (moves.py reads it)
+    python vss.py --ssh '...' --port 15610 record OUT.csv PATH...            every value, until TERM (moves.py: its form)
 
 Run with ivxemu's Python (grpc, kuksa); the runner (run.py) calls it. The port is the guest's 55555 forwarded to this
 machine. Reads use the image's read-only token for the emulator (/etc/ivx/vehicle/ivxemu.token); an actuation, only for
 a mission's setup and cleanup, uses the cabin's set token (/etc/ivx/vehicle/ivx-cabin-set.token), so that the car's own
 stand-in moves the door as it does for the cabin. Both are read over ssh and kept in memory only: never written, never
 printed. A test guest only; record only reads, and --host names another broker (the Pi, the lab's bench: read only).
-A record is one JSON line per change, {"t", "path", "value"}, the first of each path its value at the start; a path
-the broker does not know is one line {"unknown": PATH} and is left out of the subscription.
+A record is kuksa-csv-provider's CSV with a .json beside it (moves.py says both); a path the broker does not know is
+named in the .json and left out of the subscription.
 """
 import argparse
 import json
+import pathlib
 import shlex
 import signal
 import subprocess
@@ -81,36 +82,38 @@ def plain(dp):
 
 
 def rows(entries, t):
-    """One subscription message's changes as record lines."""
-    return [{"t": t, "path": p, "value": plain(dp)} for p, dp in sorted(entries.items())]
+    """One subscription message's values as (t, path, value), by path."""
+    return [(t, p, plain(dp)) for p, dp in sorted(entries.items())]
 
 
 def record(s, md, out, paths):
-    """Every change of `paths` into `out` until TERM or INT; the unknown ones named and left out."""
+    """Every value of `paths` into `out` (kuksa-csv-provider's CSV, moves.Record) until TERM or INT; the unknown paths
+    named and left out."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))   # moves.py beside it (-I leaves it out)
+    import moves
+    rec, ended = moves.Record(out), None
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    known = []
-    with open(out, "a", buffering=1) as f:
+    try:
+        known = []
         for p in paths:
             try:
-                r = s.ListMetadata(val_pb2.ListMetadataRequest(root=p), metadata=md, timeout=5)
-                ok = bool(r.metadata)
+                ok = bool(s.ListMetadata(val_pb2.ListMetadataRequest(root=p), metadata=md, timeout=5).metadata)
             except grpc.RpcError:
                 ok = False
-            if ok:
-                known.append(p)
-            else:
-                f.write(json.dumps({"unknown": p}) + "\n")
+            (known.append if ok else rec.unknown)(p)
         if not known:
+            ended = "nothing known"
             return 2
-        try:
-            for msg in s.Subscribe(val_pb2.SubscribeRequest(signal_paths=known), metadata=md):
-                for line in rows(msg.entries, time.time()):
-                    f.write(json.dumps(line) + "\n")
-        except grpc.RpcError as e:   # the status code alone: never the broker's words (its address)
-            f.write(json.dumps({"ended": e.code().name, "t": time.time()}) + "\n")
-            return 1
-        except KeyboardInterrupt:
-            pass
+        for msg in s.Subscribe(val_pb2.SubscribeRequest(signal_paths=known), metadata=md):
+            for t, p, v in rows(msg.entries, time.time()):
+                rec.add(t, p, v)
+    except grpc.RpcError as e:   # the status code alone: never the broker's words (its address)
+        ended = e.code().name
+        return 1
+    except (KeyboardInterrupt, SystemExit):
+        ended = "stopped"
+    finally:
+        rec.close(ended)
     return 0
 
 
