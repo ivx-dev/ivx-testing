@@ -1,0 +1,12 @@
+# Her task loop (the agent loop), on a test guest only: tasks are off as shipped. Run with sitl/tasks after the guest's
+# tasks: block is on (enabled, the local model). A goal of several steps that her rules hand to a task (ESCALATE);
+# the task may use the radio, the screen and the climate (carcore agentloop.go forATask), never an opening.
+- id: task-jazz-then-the-radio
+  say: ["If nothing is playing, find a jazz station and put it on, then open the radio on the screen."]
+  setup: {sound: {plays: nothing}, screen: {shows: home}}
+  expect:
+    calls: [{tool: radio_play, args: {station: 'jazz'}, status: [done, sent]}, {tool: screen_show, args: {app: 'radio'}, status: done}]
+    sound: {plays: web-radio}
+    said: '\w'
+  cleanup: {sound: {plays: nothing}, screen: {shows: home}}
+  tags: [tasks, net, plugin:web-radio, plugin:screen]

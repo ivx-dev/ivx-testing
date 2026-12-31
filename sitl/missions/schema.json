@@ -236,7 +236,7 @@
      "uniqueItems": true,
      "items": {
       "type": "string",
-      "pattern": "^(smoke|sunny|control|pair|net|plugin:[a-z][a-z0-9-]*)$"
+      "pattern": "^(smoke|sunny|control|pair|net|tasks|plugin:[a-z][a-z0-9-]*)$"
      },
      "description": "net: it needs the internet, so without it the mission could not be run"
     },
