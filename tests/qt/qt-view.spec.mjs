@@ -63,7 +63,7 @@ test.describe("her Qt view", () => {
     expect(await qt.find("nina:1").then((i) => i?.text)).toBe("It is nine in the evening.");
   });
 
-  test("her conversation: in her lower part, the newest at the bottom, the person's right and hers left, whole", async ({ panel, qt }) => {
+  test("her conversation: from under her top bar down, the newest at the bottom, the person's right and hers left, whole", async ({ panel, qt }) => {
     await expect.poll(() => qt.find("view-nina").then(shown)).toBe(true);
     expect(shown(await qt.find("chat")), "CONTROL: nothing said yet, no chat").toBe(false);
     const long = "So the idea was always to have parts of the system in plugins that we can iterate on faster, and test them one by one";
@@ -74,7 +74,9 @@ test.describe("her Qt view", () => {
     panel.emit({ ev: "turn", text: long });
     await expect.poll(() => qt.find("you:19").then((i) => i?.text), { message: "the last line, the 20th kept" }).toBe(long);
     const chat = await qt.find("chat"), you = await qt.find("you:19"), her = await qt.find("nina:18");
-    expect(chat.y, "below her face's middle").toBeGreaterThanOrEqual(H * 0.5);
+    // her words rise to 90% of her screen (the owner, 28 December 2026), no longer only in her lower part
+    expect(chat.y, "under her top bar").toBeGreaterThan(0);
+    expect(chat.y, "as high as 90% of her screen").toBeLessThanOrEqual(H * 0.1);
     expect(you.y + you.h, "the newest at the bottom of the chat").toBeGreaterThan(chat.y + chat.h - 4);
     expect(you.y + you.h, "the newest whole in it, not cut at its bottom").toBeLessThanOrEqual(chat.y + chat.h + 1);
     expect(her.y + her.h, "hers, before it, above it").toBeLessThanOrEqual(you.y + 1);

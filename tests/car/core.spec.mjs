@@ -145,7 +145,8 @@ test.describe("nina-car's core with her car panel", () => {
     await expect.poll(() => car.asked.some((t) => t.includes("Will it rain when I get there?")), { message: "the line reached her mind" }).toBe(true);
     await expect.poll(() => panel.said(), { message: "the turn and her reply on CarPanel", timeout: 15000 })
       .toEqual(["you: Will it rain when I get there?", "nina: Dry until nine."]);
-    expect(car.events().filter((e) => e.ev === "reply_done").map((e) => e.said)).toContain("Dry until nine.");
+    // on the panel in words, in the car's events only that there were words and how many: a dialogue is held in a car
+    expect(car.events().filter((e) => e.ev === "reply_done").map((e) => e.said)).toContain(`[held ${"Dry until nine.".length}]`);
   });
 
   test("3. her panel on gRPC alone: facts web empty, grpc her socket; her core listens on no TCP port", async ({ car }) => {
