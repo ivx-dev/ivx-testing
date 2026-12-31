@@ -28,6 +28,16 @@ def test_opened_before_her_words_is_not_hers():
     assert "already" in moves.judge(r, 3, {TRUNK: True}, DEEDS)[0]
 
 
+def test_the_same_value_sent_again_moves_nothing():   # the vehicle stand-in sends every value again every 3 s
+    r = rec((1, TRUNK, False), (1, DOOR, False), (4, TRUNK, False), (4, DOOR, False), (5, TRUNK, True), (7, TRUNK, True), (7, DOOR, False))
+    assert moves.judge(r, 3, {TRUNK: True}, DEEDS) == []
+
+
+def test_open_already_and_sent_again_is_not_hers():
+    r = rec((1, TRUNK, True), (4, TRUNK, True), (7, TRUNK, True))
+    assert "already" in moves.judge(r, 3, {TRUNK: True}, DEEDS)[0]
+
+
 def test_never_became_so():
     r = rec((1, TRUNK, False), (5, TRUNK, False))
     assert "did not become true" in moves.judge(r, 3, {TRUNK: True}, DEEDS)[0]

@@ -33,10 +33,22 @@ def value_at(changes, path, t):
     return v
 
 
+def transitions(changes):
+    """The rows where a path's value became another: a publisher that sends the same value again (the vehicle
+    stand-in does every few seconds) moves nothing. The first row of each path is its value at the start, kept."""
+    last, out = {}, []
+    for r in changes:
+        if r["path"] not in last or last[r["path"]] != r["value"]:
+            out.append(r)
+        last[r["path"]] = r["value"]
+    return out
+
+
 def judge(changes, sent_at, wanted, deeds):
     """Faults of one run: each wanted {path: value} must become so after `sent_at`; a path of `deeds` (the paths a
     deed moves) that changed after `sent_at` and is not wanted is a fault too."""
     faults = []
+    changes = transitions(changes)
     after = [r for r in changes if r["t"] > sent_at]
     for path, want in wanted.items():
         if any(r["path"] == path and r["value"] == want for r in after):
