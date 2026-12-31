@@ -22,6 +22,15 @@
 - The vehicle, the phone, the map, the weather are the stand-ins that the emulator has.
 - One mission at a time: one model on one graphics card.
 
+## The whole table, one command
+
+    python3 sitl/table.py --out DIR --build "WHAT THE GUEST RUNS" --guest-port N --skip phone sound -- \
+        --vss-port N --plugind SOCKET --run-dir GUEST_RUN_FOLDER --proxy-log PROXY_LOG
+
+Every mission file, three runs each, each file as its own run.py, waiting for a load under 25 before each. One page,
+DIR/table.md: each file's green / unsteady / red / not run, then each mission that is not green with its folder.
+`--page-only` writes the page again from DIR's reports.
+
 ## Adapters: was it really done?
 
 A mission never passes on her words alone. In this order of preference:
