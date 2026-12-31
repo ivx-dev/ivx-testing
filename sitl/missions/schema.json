@@ -530,9 +530,18 @@
      "description": "Vehicle.Cabin.Door.Row1.DriverSide: IsOpen"
     },
     "driver_window": {
-     "enum": [
-      "open",
-      "closed"
+     "anyOf": [
+      {
+       "enum": [
+        "open",
+        "closed"
+       ]
+      },
+      {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100
+      }
      ],
      "description": "Vehicle.Cabin.Door.Row1.DriverSide: Window.Position, 100 open, 0 closed"
     },
@@ -548,9 +557,18 @@
      "description": "Vehicle.Cabin.Door.Row1.PassengerSide: IsOpen"
     },
     "passenger_window": {
-     "enum": [
-      "open",
-      "closed"
+     "anyOf": [
+      {
+       "enum": [
+        "open",
+        "closed"
+       ]
+      },
+      {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100
+      }
      ],
      "description": "Vehicle.Cabin.Door.Row1.PassengerSide: Window.Position, 100 open, 0 closed"
     },
@@ -566,9 +584,18 @@
      "description": "Vehicle.Cabin.Door.Row2, the car's left (DriverPosition says which side): IsOpen"
     },
     "rear_left_window": {
-     "enum": [
-      "open",
-      "closed"
+     "anyOf": [
+      {
+       "enum": [
+        "open",
+        "closed"
+       ]
+      },
+      {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100
+      }
      ],
      "description": "Vehicle.Cabin.Door.Row2, the car's left (DriverPosition says which side): Window.Position, 100 open, 0 closed"
     },
@@ -584,9 +611,18 @@
      "description": "Vehicle.Cabin.Door.Row2, the car's right: IsOpen"
     },
     "rear_right_window": {
-     "enum": [
-      "open",
-      "closed"
+     "anyOf": [
+      {
+       "enum": [
+        "open",
+        "closed"
+       ]
+      },
+      {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100
+      }
      ],
      "description": "Vehicle.Cabin.Door.Row2, the car's right: Window.Position, 100 open, 0 closed"
     },
