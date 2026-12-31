@@ -24,12 +24,13 @@
 
 ## The whole table, one command
 
-    python3 sitl/table.py --out DIR --build "WHAT THE GUEST RUNS" --guest-port N --skip phone sound -- \
+    python3 sitl/table.py --out DIR --build "WHAT THE GUEST RUNS" --guest-port N --skip phone sound --controls sitl/controls -- \
         --vss-port N --plugind SOCKET --run-dir GUEST_RUN_FOLDER --proxy-log PROXY_LOG
 
 Every mission file, three runs each, each file as its own run.py, waiting for a load under 25 before each. One page,
 DIR/table.md: each file's green / unsteady / red / not run, then each mission that is not green with its folder.
-`--page-only` writes the page again from DIR's reports.
+`--controls sitl/controls` runs the runner's own controls too: each must come out red; one that does not ends the
+command with 2 (the stand reads nothing). `--page-only` writes the page again from DIR's reports.
 
 ## Adapters: was it really done?
 

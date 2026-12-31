@@ -30,3 +30,15 @@ def test_page_counts_and_folders():
         assert "  a/20261231-101010/a-2" in text and "  b/20261231-101010/b-1" in text
         assert "a-3" in text and "a/20261231-101010/a-3" not in text   # never ran: no folder named
         assert "a-1" not in text   # green missions are counted, not listed
+
+
+def test_controls_must_be_red():
+    with tempfile.TemporaryDirectory() as t:
+        out = pathlib.Path(t)
+        report(out, "a", [{"id": "a-1", "verdict": "green", "runs": ["green"] * 3}])
+        report(out, "controls", [{"id": "control-x", "verdict": "red", "runs": ["red"] * 3},
+                                 {"id": "control-y", "verdict": "green", "runs": ["green"] * 3}])
+        total = table.page(out, ["a"], "b", {}, controls=True)
+        text = (out / "table.md").read_text()
+        assert total["controls not red"] == 1
+        assert "- red, as it must: control-x" in text and "- NOT RED: the stand reads nothing: control-y" in text

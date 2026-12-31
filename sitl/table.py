@@ -8,6 +8,8 @@ DIR/table.md: each file's green / unsteady / red / not run, then one line for ea
 its folder (DIR/FILE/STAMP/MISSION, where its runs' records and the picture of the screen are). No reply is on the
 page: verdicts, the faults as run.py names them, cut short.
 --page-only: write the page from DIR's reports as they are, running nothing.
+--controls DIR: the runner's own controls (sitl/controls) run too, in DIR/controls; each must come out red, and a
+control that does not is a red of the stand itself (an adapter that reads nothing).
 """
 import argparse
 import json
@@ -49,7 +51,7 @@ def latest(folder):
     return found[-1].parent, json.loads(found[-1].read_text()).get("missions", [])
 
 
-def page(out, files, build, notes):
+def page(out, files, build, notes, controls=False):
     lines = [f"# SITL table: {build}", "", f"Folder: {out}", "",
              "| file | " + " | ".join(COLUMNS) + " |", "|---|" + "---|" * len(COLUMNS)]
     total, rest = dict.fromkeys(COLUMNS, 0), []
@@ -73,6 +75,12 @@ def page(out, files, build, notes):
         lines.append(f"| {f} | " + " | ".join(str(count[c]) for c in COLUMNS) + " |")
     lines.append("| all | " + " | ".join(str(total[c]) for c in COLUMNS) + " |")
     lines += ["", "## Not green", ""] + (rest or ["none"])
+    if controls:
+        _, ran = latest(out / "controls")
+        lines += ["", "## Controls (each must be red)", ""] + [
+            f"- {'red, as it must' if kind(m.get('verdict', '')) == 'red' else 'NOT RED: the stand reads nothing'}: {m['id']}"
+            f" ({m.get('verdict')})" for m in ran] + ([] if ran else ["- no report: the controls did not run"])
+        total["controls not red"] = sum(kind(m.get("verdict", "")) != "red" for m in ran) + (0 if ran else 1)
     (out / "table.md").write_text("\n".join(lines) + "\n")
     return total
 
@@ -88,6 +96,7 @@ def main(argv=None):
     a.add_argument("--runs", type=int, default=3)
     a.add_argument("--max-load", type=float, default=25)
     a.add_argument("--page-only", action="store_true")
+    a.add_argument("--controls", default="", help="the controls' folder (sitl/controls): each must come out red")
     a.add_argument("rest", nargs=argparse.REMAINDER, help="after --: run.py's own options")
     args = a.parse_args(argv)
     out = pathlib.Path(args.out)
@@ -98,7 +107,10 @@ def main(argv=None):
         if args.guest_port is None:
             a.error("--guest-port is needed to run")
         rest = args.rest[1:] if args.rest[:1] == ["--"] else args.rest
-        for f in files:
+        runs = [(f, pathlib.Path(args.missions), f) for f in files]
+        if args.controls:
+            runs.append(("controls", pathlib.Path(args.controls), "controls"))
+        for f, src_dir, name_ in runs:
             load = wait_load(args.max_load)
             if load is None:
                 notes[f] = f"not run: load above {args.max_load}"
@@ -107,8 +119,8 @@ def main(argv=None):
             print(f"== {f} {time.strftime('%T')}, load {load:.1f}", flush=True)
             one = out / "missions" / f   # run.py reads a folder: the file alone, with its schema and expected reds
             one.mkdir(parents=True, exist_ok=True)
-            for name in (f + ".yaml", "schema.json", "expected-red.yaml"):
-                src = pathlib.Path(args.missions) / name
+            for name in (name_ + ".yaml", "schema.json", "expected-red.yaml"):
+                src = (src_dir if name == name_ + ".yaml" else pathlib.Path(args.missions)) / name
                 if src.exists():
                     (one / name).write_bytes(src.read_bytes())
             with open(out / f"{f}.out", "w") as log:
@@ -117,8 +129,10 @@ def main(argv=None):
                                       "--build", args.build] + rest, stdout=log, stderr=subprocess.STDOUT, cwd=HERE)
             if rc not in (0, 1):
                 notes[f] = f"run.py ended {rc}: {f}.out"
-    total = page(out, files, args.build, notes)
-    print(f"page: {out / 'table.md'}; " + ", ".join(f"{total[c]} {c}" for c in COLUMNS))
+    total = page(out, files, args.build, notes, controls=bool(args.controls))
+    print(f"page: {out / 'table.md'}; " + ", ".join(f"{total[c]} {c}" for c in total))
+    if total.get("controls not red"):
+        return 2   # the stand itself: its verdicts are not to be read
     return 1 if total["red"] or total["unsteady"] else 0
 
 
