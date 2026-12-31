@@ -73,7 +73,10 @@ test.describe("her Qt view", () => {
     }
     panel.emit({ ev: "turn", text: long });
     await expect.poll(() => qt.find("you:19").then((i) => i?.text), { message: "the last line, the 20th kept" }).toBe(long);
-    const chat = await qt.find("chat"), you = await qt.find("you:19"), her = await qt.find("nina:18");
+    const chat = await qt.find("chat");
+    // a line slides in from the bottom: measured when it has come
+    await expect.poll(() => qt.find("you:19").then((i) => i.y + i.h), { message: "the newest slid in, whole" }).toBeLessThanOrEqual(chat.y + chat.h + 1);
+    const you = await qt.find("you:19"), her = await qt.find("nina:18");
     // her words rise to 90% of her screen (the owner, 28 December 2026), no longer only in her lower part
     expect(chat.y, "under her top bar").toBeGreaterThan(0);
     expect(chat.y, "as high as 90% of her screen").toBeLessThanOrEqual(H * 0.1);
