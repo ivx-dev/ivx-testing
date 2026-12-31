@@ -32,6 +32,14 @@ DIR/table.md: each file's green / unsteady / red / not run, then each mission th
 `--controls sitl/controls` runs the runner's own controls too: each must come out red; one that does not ends the
 command with 2 (the stand reads nothing). `--page-only` writes the page again from DIR's reports.
 
+## The whole screen, one command (level 3)
+
+    python3 sitl/screen_walk.py --guest-port N --run-dir GUEST_RUN_FOLDER --out DIR --build "WHAT THE GUEST RUNS"
+
+A hand taps along the top bar's tabs from Home and reads IVI Core's layout after each tap: every plugin whose view
+System UI loaded must be reached; a picture of each page. Its control (a tap where no tab stands opens nothing) comes
+first; one that opens something ends it with 2. One page, DIR/walk.md.
+
 ## Adapters: was it really done?
 
 A mission never passes on her words alone. In this order of preference:
