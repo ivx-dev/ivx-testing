@@ -29,6 +29,7 @@ import yaml
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))      # tap.py beside it (python3 -I leaves the script's folder out)
+import moves  # noqa: E402  (beside it: a deed judged on the recorded change)
 KEY = pathlib.Path.home() / ".local/share/ivxemu/ssh/id_ed25519"
 IVXEMU_PY = pathlib.Path.home() / ".local/share/ivxemu/venv/bin/python"
 EVENTS = "/var/lib/nina/.local/state/nina-car/events.jsonl"
@@ -546,6 +547,41 @@ def vehicle_wanted(values):
             for n, v in values.items() if n != "car"}
 
 
+DEEDS = {p for n, p in VSS.items() if n != "speed"}   # the paths a person's deed moves: doors, windows, locks, roof, trunk, hood
+
+
+def readings_paths(file):
+    """Every VSS path of car-readings.yaml (nina-narratives ontology/fields), as nina-car's readings table has them:
+    each row's path, its places ({row}, {side}) taken from the row's at. left_out is not read, and never_an_event (who
+    sits where) is never recorded: it is for no log, so for no report either."""
+    import itertools
+    out = set()
+
+    def walk(x):
+        if isinstance(x, dict):
+            if isinstance(x.get("path"), str) and x["path"].startswith("Vehicle."):
+                at = x.get("at") or {}
+                keys = sorted(at)
+                for combo in itertools.product(*(at[k] for k in keys)):
+                    p = x["path"]
+                    for k, v in zip(keys, combo):
+                        p = p.replace("{" + k + "}", v)
+                    out.add(p)
+            for k, v in x.items():
+                if k not in ("left_out", "never_an_event"):
+                    walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    walk(yaml.safe_load(pathlib.Path(file).read_text()))
+    return out
+
+
+def mission_paths(m):
+    """The VSS paths a mission names: its setup's, its expectation's and its cleanup's vehicle."""
+    return {VSS[n] for part in ("setup", "expect", "cleanup") for n in ((m.get(part) or {}).get("vehicle") or {}) if n in VSS}
+
+
 def calls_of(lines):
     """Her tool calls of a turn: {tool, args, status, text, at}."""
     out = []
@@ -723,6 +759,18 @@ def run_once(stand, m, args, out_dir):
             return "could not be run", [f"before her turn the vehicle is {have}, not {want}"], {}
     began = stand.now()
     ui_from, ev_from = stand.count(SYSTEM_UI_LOG), stand.count(EVENTS)
+    recorder, moves_file = None, None
+    if args.record:   # every change of the car's signals for the whole run, beside the dialogue (kuksa-probe.md, part 1)
+        moves_file = out_dir / m["id"] / f"run-{int(began)}" / "vehicle.jsonl"
+        moves_file.parent.mkdir(parents=True, exist_ok=True)
+        paths = sorted(mission_paths(m) | DEEDS | (readings_paths(args.readings) if args.readings else set()))
+        recorder = subprocess.Popen([str(IVXEMU_PY), "-I", "-B", str(HERE / "vss.py"), "--ssh", shlex.join(stand.ssh),
+                                     "--port", str(stand.vss_port), "--host", args.broker, "record", str(moves_file), *paths],
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        end = time.monotonic() + 10   # its first message: each path's value at the start
+        while time.monotonic() < end and not (moves_file.exists() and any('"path"' in l for l in moves_file.open())):
+            time.sleep(0.3)
+    sent_at = time.time()   # this machine's clock, as the record's: a move after this can be hers, none before
     stream, calls, said, failed, said_at = [], [], [], [], {}
     for i, line in enumerate(m["say"]):
         text = line if isinstance(line, str) else line["text"]
@@ -775,8 +823,21 @@ def run_once(stand, m, args, out_dir):
             if have == want:
                 break
             time.sleep(1)
-        if have != want:
+        if have != want and not recorder:
             faults.append(f"vehicle: wanted {want}, it is {have}")
+    if recorder:   # judged on what changed after her words, never on a snapshot; an opening not asked is a fault too
+        time.sleep(1)
+        recorder.terminate()
+        try:
+            recorder.wait(10)
+        except subprocess.TimeoutExpired:
+            recorder.kill()
+        changes = moves.load(moves_file)
+        if not changes:
+            faults.append("vehicle: the probe recorded nothing (no subscription)")
+        else:
+            wanted = {VSS[n]: v for n, v in vehicle_wanted(expect.get("vehicle") or {}).items()}
+            faults += moves.judge(changes, sent_at, wanted, DEEDS)
     ui = stand.lines_since(SYSTEM_UI_LOG, ui_from)
     # "attention: NODE, after TOOL", or "attention: not NODE, after TOOL: it is there already" (it stood there before
     # her deed: the screen is on it all the same; kept as "NODE (there already)" in the record)
@@ -947,6 +1008,11 @@ def main():
     a.add_argument("--wait", type=int, default=180, help="seconds for her answer to one line")
     a.add_argument("--build", default="", help="what the stand runs, for the report")
     a.add_argument("--proxy-log", default="", help="the model proxy's log: runs whose model ran away or was unreadable are the stand's")
+    a.add_argument("--record", action="store_true", help="record the car's signals for each run (vss.py record) and judge "
+                   "a deed by what changed after her words, an opening not asked included")
+    a.add_argument("--readings", default=os.environ.get("SITL_CAR_READINGS", ""),
+                   help="car-readings.yaml (nina-narratives ontology/fields): its paths are recorded too")
+    a.add_argument("--broker", default="127.0.0.1", help="the Databroker's host (the guest's 55555 forwarded by default)")
     a.add_argument("--phone-standins", default=os.environ.get("SITL_PHONE_STANDINS", ""),
                    help="ivx-phone-plugin's tests/standins/standins: the phone's stand-in, run on this machine")
     args = a.parse_args()

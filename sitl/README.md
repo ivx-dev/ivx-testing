@@ -40,6 +40,14 @@ A hand taps along the top bar's tabs from Home and reads IVI Core's layout after
 System UI loaded must be reached; a picture of each page. Its control (a tap where no tab stands opens nothing) comes
 first; one that opens something ends it with 2. One page, DIR/walk.md.
 
+## The car's signals recorded (level 2, the probe on KUKSA)
+
+`run.py --record [--readings car-readings.yaml] [--broker HOST]`: for each run, vss.py record subscribes to the
+mission's paths, every path a person's deed moves and car-readings.yaml's (never who sits where), and writes each
+change into run-STAMP/vehicle.jsonl beside the dialogue. A deed is judged on the change after her words were sent,
+never on a snapshot ("it was open already" is a fault); an opening that moved and was not asked is a fault too
+(moves.py). Read only: `--broker` names another Databroker (the Pi, the bench), where actuation is refused.
+
 ## Adapters: was it really done?
 
 A mission never passes on her words alone. In this order of preference:
