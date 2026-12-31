@@ -180,5 +180,16 @@ class AnyOf(unittest.TestCase):
         self.assertEqual(len(check.all_calls({"calls": want})), 3)
 
 
+class Words(unittest.TestCase):
+    """A model's own spaces and apostrophes match a mission's plain ones. CONTROL: other words still do not."""
+
+    def test_model_spaces(self):
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+        import run
+        self.assertTrue(run.fits("swiss jazz", "The radio is playing Radio\u202fSwiss\u202fJazz."))
+        self.assertTrue(run.fits("it's", "It\u2019s the Swiss Jazz station."))
+        self.assertFalse(run.fits("swiss jazz", "Radio Paradise"), "CONTROL")
+
+
 if __name__ == "__main__":
     unittest.main()

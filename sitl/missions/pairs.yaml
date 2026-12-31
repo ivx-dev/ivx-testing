@@ -54,10 +54,11 @@
   say: ["The yellow ABS light just came on. What is it?"]
   setup: {faults: [{code: X0202, unit: brake_control, status: present}]}
   expect:
-    calls:
-      - {tool: manual_look_up, status: ok}
+    calls:   # the light's meaning from the manual, or from the car's own fault (diagnostics_explain, or its check in her turn)
+      - {tool: [manual_look_up, diagnostics_explain], status: ok, or_known: true}
       - {tool: diagnostics_now, status: ok, or_known: true}
-    said: 'brak'
+    # the fault named and what to do about it, from the car's own words (revisor, 29 Dec)
+    said: '(?is)(brak|abs|wheel|sensor).*(check|careful|soon|workshop|service|garage|have it looked)'
   never: {tool: '^web_search$'}
   cleanup: {faults: []}
   tags: [pair, plugin:car-manual, plugin:diagnostics]

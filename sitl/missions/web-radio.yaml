@@ -46,7 +46,7 @@
   setup: {sound: {plays: web-radio, station: swiss-jazz}}
   expect:
     calls: [{tool: radio_now, status: ok, or_known: true}]
-    said: 'swiss jazz'
+    said: 'swiss[ -]jazz'
     sound: {plays: web-radio, station: swiss-jazz}
   cleanup: {sound: {plays: nothing}}
   tags: [sunny, net, plugin:web-radio]
@@ -55,7 +55,7 @@
 - id: radio-which-stations
   say: ["Which radio stations do you have?"]
   setup: {sound: {plays: nothing}}
-  expect: {said: 'paradise|groove salad|swiss jazz|drone zone|secret agent', sound: {plays: nothing}}
+  expect: {said: 'paradise|groove salad|swiss[ -]jazz|drone zone|secret agent', sound: {plays: nothing}}
   never: {tool: '^(radio_play|radio_next|web_search)$'}
   tags: [sunny, plugin:web-radio]
 

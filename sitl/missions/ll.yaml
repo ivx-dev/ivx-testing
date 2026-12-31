@@ -1,0 +1,28 @@
+# LL-01 (s-9ac9a99f steps/LL-01-DESIGN.md): two or three wishes in one sentence, each a deed of its own; measured
+# with nina-core ll/answered and fsttm-live ll/closing and without them (revisor, 29 Dec).
+- id: ll-jazz-and-window
+  say: ["Play some jazz and open the passenger's window."]
+  setup: {vehicle: {speed: 0, car: parked, passenger_window: closed}, sound: {plays: nothing}, screen: {shows: home}}
+  expect:
+    calls:
+      - {tool: radio_play, args: {station: 'jazz'}, status: [done, sent]}
+      - {tool: cabin_open, args: {opening: "^passenger's window$"}, status: [done, sent], times: 1}
+    vehicle: {passenger_window: open}
+    sound: {plays: web-radio}
+  cleanup: {vehicle: {passenger_window: closed}, sound: {plays: nothing}, screen: {shows: home}}
+  tags: [pair, net, plugin:cabin-management, plugin:web-radio]
+  why: "window-and-jazz the other way round: the second wish is the deed she must not fold into the first"
+
+- id: ll-three-wishes
+  say: ["Open the passenger's window, play some jazz and make it warmer."]
+  setup: {vehicle: {speed: 0, car: parked, passenger_window: closed}, sound: {plays: nothing}, screen: {shows: home}}
+  expect:
+    calls:
+      - {tool: cabin_open, args: {opening: "^passenger's window$"}, status: [done, sent], times: 1}
+      - {tool: radio_play, args: {station: 'jazz'}, status: [done, sent]}
+      - {tool: hvac_warmer, status: [done, sent]}
+    vehicle: {passenger_window: open}
+    sound: {plays: web-radio}
+  cleanup: {vehicle: {passenger_window: closed}, sound: {plays: nothing}, screen: {shows: home}}
+  tags: [pair, net, plugin:cabin-management, plugin:web-radio, plugin:hvac]
+  why: "three deeds of three plugins in one sentence: each called once, none told without its call"

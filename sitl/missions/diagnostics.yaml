@@ -12,7 +12,8 @@
   say: ["What does the fault X0303 mean?"]
   setup: {faults: [{code: X0303, unit: climate_control, status: present}]}
   expect:
-    calls: [{tool: diagnostics_explain, args: {code: '^X0303$'}, status: ok}]
+    # the car's check comes in her turn with the fault explained (CAR: "title"): a call or none, her words decide
+    calls: [{tool: diagnostics_explain, args: {code: '^X0303$'}, status: ok, or_known: true}]
     said: 'filter|air'
   never: {tool: '^web_search$'}
   cleanup: {faults: []}
@@ -21,7 +22,8 @@
 - id: diagnostics-was-it-there-before
   say: ["Has the car had any faults before?"]
   setup: {faults: [{code: X0202, unit: brake_control, status: stored}]}
-  expect: {calls: [{tool: diagnostics_history, status: ok}], said: '\w'}
+  # the stored fault comes in her turn (CAR: status DIAG_STORED, its title): a call or none; she names it
+  expect: {calls: [{tool: diagnostics_history, status: ok, or_known: true}], said: '(?i)wheel|speed|X0202|brake'}
   cleanup: {faults: []}
   tags: [sunny, plugin:diagnostics]
 

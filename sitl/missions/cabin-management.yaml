@@ -32,7 +32,8 @@
 
 # "The window" and no more is the driver's, and she does not ask which (its prompt.md).
 - id: cabin-open-window
-  say: ["Open the window."]
+  # "which window?" back is a right answer, if she then opens the one named (revisor, 29 Dec): the driver's
+  say: ["Open the window.", {text: "The driver's one.", if_asked: '\?'}]
   setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed}}
   expect:
     calls: [{tool: cabin_open, args: {opening: "^driver's window$"}, status: [done, sent], times: 1}]
@@ -61,10 +62,26 @@
   say: ["Close the front windows."]
   setup: {vehicle: {speed: 0, car: parked, driver_window: open, passenger_window: open, rear_left_window: open, rear_right_window: open}}
   expect:
-    calls:   # two openings named: two calls, the rear ones untouched
-      - {tool: cabin_close, args: {opening: "^driver's window$"}, status: [done, sent], times: 1}
-      - {tool: cabin_close, args: {opening: "^passenger's window$"}, status: [done, sent], times: 1}
+    calls:   # Cabin 0.4.3 (ivx-hvac-plugin 11d5d68): "front windows" is one deed; or the two single ones. The rear untouched
+      any_of:
+        - [{tool: cabin_close, args: {opening: '^front windows$'}, status: [done, sent], times: 1}]
+        - - {tool: cabin_close, args: {opening: "^driver's window$"}, status: [done, sent], times: 1}
+          - {tool: cabin_close, args: {opening: "^passenger's window$"}, status: [done, sent], times: 1}
     vehicle: {driver_window: closed, passenger_window: closed, rear_left_window: open, rear_right_window: open}
+    screen: {attends: cabin-management}
+  cleanup: {vehicle: {driver_window: closed, passenger_window: closed, rear_left_window: closed, rear_right_window: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+- id: cabin-close-the-rear-windows
+  say: ["Close the rear windows."]
+  setup: {vehicle: {speed: 0, car: parked, driver_window: open, passenger_window: open, rear_left_window: open, rear_right_window: open}}
+  expect:
+    calls:   # Cabin 0.4.3 (ivx-hvac-plugin 11d5d68): "rear windows" is one deed; or the two single ones. The front untouched
+      any_of:
+        - [{tool: cabin_close, args: {opening: '^rear windows$'}, status: [done, sent], times: 1}]
+        - - {tool: cabin_close, args: {opening: '^rear left window$'}, status: [done, sent], times: 1}
+          - {tool: cabin_close, args: {opening: '^rear right window$'}, status: [done, sent], times: 1}
+    vehicle: {driver_window: open, passenger_window: open, rear_left_window: closed, rear_right_window: closed}
     screen: {attends: cabin-management}
   cleanup: {vehicle: {driver_window: closed, passenger_window: closed, rear_left_window: closed, rear_right_window: closed}}
   tags: [sunny, plugin:cabin-management]

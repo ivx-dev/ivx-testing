@@ -1,0 +1,23 @@
+# Whatever plays, stopped by her own sound_stop (nina-car carcore/soundstop.go; #36, the owner, 29 Dec: "stop video"
+# over a film, and she had only the radio's stop). The stand's player holds the media focus as the Videos page would
+# (run.py player_hold: user ivx-videos, part page, role Music); no sound is made. Green: audiod told it Revoked for the
+# person's intent (EndMedia's UserIntent), not Expired, not Preempted. The Videos page itself pausing is looked at by
+# hand, once, with a real film (not here: it needs YouTube).
+- id: stop-the-video
+  say: ["Stop the video."]
+  setup: {sound: {plays: videos}, screen: {shows: home}}
+  expect:
+    calls: [{tool: sound_stop, status: done, times: 1}]
+    player: {told: UserIntent}
+    unsaid: '(radio|station)'
+  cleanup: {sound: {plays: nothing}}
+  tags: [sunny, plugin:videos]
+
+- id: stop-it-while-a-film-plays
+  say: ["Stop it."]
+  setup: {sound: {plays: videos}, screen: {shows: home}}
+  expect:
+    calls: [{tool: sound_stop, status: done, times: 1}]
+    player: {told: UserIntent}
+  cleanup: {sound: {plays: nothing}}
+  tags: [sunny, plugin:videos]

@@ -279,6 +279,10 @@
         }
        },
        "description": "what has to be so before the next line is said"
+      },
+      "if_asked": {
+       "type": "string",
+       "description": "said only when her reply to the line before fits this pattern (her question: which one?); without it, always"
       }
      }
     }
@@ -460,6 +464,20 @@
     "awake": {
      "type": "boolean",
      "description": "her panel's status after it: she has not gone to sleep"
+    },
+    "player": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "told"
+     ],
+     "properties": {
+      "told": {
+       "type": "string",
+       "pattern": "^(none|[A-Z][A-Za-z]+)$",
+       "description": "what audiod told the stand's player (run.py player_hold): Revoked with this reason (UserIntent: EndMedia, her sound_stop), or none: it holds the focus still"
+      }
+     }
     }
    },
    "description": "all of it has to hold, within the time that the thing takes"

@@ -52,14 +52,14 @@ WORDS = {"open": True, "closed": False}
 
 # What the adapters of this runner read; any other expectation makes a mission "not run yet".
 JUDGED = {"calls", "said", "unsaid", "awake", "vehicle", "screen.attends", "screen.shows", "screen.left", "market", "sound.plays",
-          "sound.station", "page"}
+          "sound.station", "page", "phone", "player", "route"}
 DEBUG_DROPIN = "/run/systemd/system/ivx-system-ui.service.d/sitl.conf"   # a test guest's only; gone at its next boot
 # A page opened as a hand does it, from Home with the left pane closed: drags of the tab row and taps, each (x, y) in
 # the middle pane; the layout says whether it came up.
 PAGE_WAY = {"timers": [("drag", 800, 30, 150, 30), ("drag", 800, 30, 150, 30), ("tap", 240, 30), ("tap", 835, 30)]}   # the row at its end twice
-SET_UP = {"vehicle", "screen", "faults"}
+SET_UP = {"vehicle", "screen", "faults", "phone", "route"}
 SCREEN_SET = {("shows", "home"), ("left", "none")}    # what a setup's hand does on the screen so far
-SOUND_SET = {("plays", "nothing"), ("plays", "web-radio")}   # and any station: asked of her, as a person would
+SOUND_SET = {("plays", "nothing"), ("plays", "web-radio"), ("plays", "videos")}   # and any station: asked of her, as a person would
 RADIO_PROMPT = "/usr/share/ivx/plugins/web-radio/nina/prompt.md"
 
 
@@ -171,10 +171,12 @@ class Stand:
             l = self.layout()
             left, middle = l.get("left"), l.get("middle") or {}
             if want.get("left") == "none" and left:
-                x, y, w, _h = left["rect"]
+                x, y, w, h = left["rect"]
                 # its close X stands at the right of its top bar; a page within it has Cancel at x+80 (Navigation's
-                # search) or Back at x+143 (its Maps) instead
-                tap.tap(qmp, *((x + w - 33, y + 32), (x + 80, y + 32), (x + w - 33, y + 32), (x + 143, y + 32))[attempt % 4])
+                # search) or Back at x+143 (its Maps) instead; Videos, whose film fills the top, has its X at the
+                # right of its bottom bar (x+w-21, y+h-21)
+                spots = ((x + w - 33, y + 32), (x + w - 21, y + h - 21), (x + 80, y + 32), (x + 143, y + 32))
+                tap.tap(qmp, *spots[attempt % len(spots)])
             elif want.get("shows") == "home" and middle.get("app") != "home":
                 tap.tap(qmp, middle["rect"][0] + 40, 30)   # Home: its pill on Home, its icon in an app
             else:
@@ -297,6 +299,124 @@ class Stand:
             raise RuntimeError(f"page: the port lists no full page of {of}")
         return full[0] or ""
 
+    # The phone's stand-in (busbridge.py): on this machine, its private bus reached by the guest's ivx-phone through an
+    # ssh -R forward and a /run drop-in (gone at the guest's next boot).
+    PHONE_GUEST_BUS = "/run/sitl-phone/bus"
+    PHONE_DROPIN = "/run/systemd/system/ivx-phone.service.d/sitl.conf"
+
+    def phone_up(self, standins, folder):
+        """The stand-in, the bridge and the forward up, and ivx-phone on that bus; once per run of the runner."""
+        if getattr(self, "phone_bus", None):
+            return
+        folder = pathlib.Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        bus, front = folder / "bus", folder / "front"
+        self.phone_procs = []
+        if not bus.exists():
+            self.phone_procs.append(subprocess.Popen([sys.executable, "-I", str(pathlib.Path(standins) / "privbus.py"), str(folder)],
+                                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+            for _ in range(50):
+                if bus.exists():
+                    break
+                time.sleep(0.1)
+            self.phone_procs.append(subprocess.Popen([sys.executable, "-I", "standin.py", "--address", f"unix:path={bus}",
+                                                      "--serve", "bluez,ofono,obex"], cwd=standins,
+                                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        self.phone_procs.append(subprocess.Popen([sys.executable, "-I", str(HERE / "busbridge.py"), str(front), str(bus)],
+                                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        time.sleep(3)
+        self.phone_bus = f"unix:path={bus}"
+        self.sh(f"mkdir -p -m 0755 {self.PHONE_GUEST_BUS.rsplit('/', 1)[0]}; rm -f {self.PHONE_GUEST_BUS}\n")
+        subprocess.run([*self.ssh[:-1], "-f", "-N", "-o", "ExitOnForwardFailure=yes", "-o", "StreamLocalBindUnlink=yes", "-R",
+                        f"{self.PHONE_GUEST_BUS}:{front}", self.ssh[-1]], check=True, timeout=30)
+        self.sh(f"chmod 0666 {self.PHONE_GUEST_BUS}; mkdir -p {self.PHONE_DROPIN.rsplit('/', 1)[0]}; printf '[Service]\\n"
+                f"Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path={self.PHONE_GUEST_BUS}\\n' > {self.PHONE_DROPIN}; "
+                "systemctl daemon-reload; systemctl restart ivx-phone.service\n")
+        time.sleep(5)
+
+    def phone_do(self, daemon, case):
+        """The stand-in's Do or Log (case None) on one daemon: its JSON answer."""
+        method, sig = ("Log", []) if case is None else ("Do", ["s", json.dumps(case)])
+        r = subprocess.run(["busctl", f"--address={self.phone_bus}", "--json=short", "call", daemon, "/org/ivx/test/Standin",
+                            "org.ivx.test.Standin", method, *sig], capture_output=True, text=True, timeout=20)
+        if r.returncode:
+            raise RuntimeError(f"phone: the stand-in's {daemon} {method}: {r.stderr.strip()[:200]}")
+        return json.loads(json.loads(r.stdout)["data"][0])
+
+    def phone_connected(self):
+        """The phone paired, connected and its modem up, once per run of the runner: the stand-in exports its device
+        and modem once, and refuses a second export of the same object ("An object is already exported")."""
+        if getattr(self, "phone_is_up", False):
+            return
+        self.phone_do("org.bluez", {"phone": {"paired": True, "connected": True, "trusted": True}})
+        self.phone_do("org.ofono", {"modem": {}})
+        self.phone_is_up = True
+        time.sleep(4)
+
+    def phone_dialled(self, since):
+        """The numbers the stand-in's oFono was asked to dial, after its log's first `since` entries."""
+        return [e["args"][0] for e in self.phone_do("org.ofono", None)[since:] if e.get("member") == "Dial" and e.get("args")]
+
+    def phone_hang_up(self):
+        for c in (self.phone_do("org.ofono", {"calls": {}}).get("calls") or []):
+            self.phone_do("org.ofono", {"far_hangup": {"call": c if isinstance(c, str) else c.get("path")}})
+
+    def phone_down(self):
+        self.sh(f"rm -f {self.PHONE_DROPIN}; systemctl daemon-reload; systemctl restart ivx-phone.service; rm -f {self.PHONE_GUEST_BUS}\n")
+        for p in getattr(self, "phone_procs", []):
+            p.terminate()
+
+    # The stand's player: the media focus held as the Videos page would hold it (user ivx-videos, part page, role Music),
+    # by ivx-hmi's audiod test client (a copy with --renew) in a unit audiod counts as the plugin's,
+    # nina-plugin@videos.service. Laid by hand in the SITL guest only (stand-player.sh, ivx-audiod-client), never in a
+    # bundle. No sound is made: what is measured is the focus, which is what sound_stop ends.
+    PLAYER_UNIT, PLAYER_OUT = "nina-plugin@videos.service", "/run/sitl-player.out"
+
+    def player_hold(self, seconds=180):
+        """True when the stand holds the media focus (Active, Granted) within 10 s."""
+        self.player_down()
+        self.sh(f"rm -f {self.PLAYER_OUT}; systemd-run --quiet --unit={self.PLAYER_UNIT} --uid=ivx-videos --gid=ivx-videos "
+                f"-p StandardOutput=file:{self.PLAYER_OUT} /var/lib/sitl/stand-player.sh {int(seconds)}\n")
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            if any(e.get("state") == "Active" and e.get("notice") == "Granted" for e in self.player_told()):
+                return True
+            time.sleep(1)
+        return False
+
+    def player_told(self):
+        """Every packet audiod sent the stand's player, as JSON (what is not JSON is left out: CLOSED)."""
+        out = []
+        for line in self.sh(f"cat {self.PLAYER_OUT} 2>/dev/null\n")[1].splitlines():
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                pass
+        return out
+
+    def player_down(self):
+        self.sh(f"systemctl stop {self.PLAYER_UNIT} 2>/dev/null; systemctl reset-failed {self.PLAYER_UNIT} 2>/dev/null; true\n")
+
+    # Navigation's guidance (0.4.0): its Theia log has each change of the phase by its name alone ("[#navigation_plugin]
+    # NAV_GUIDING"), never a place; it is guiding when the last of them is NAV_GUIDING. Set by her own words, as a person
+    # would ask (the stand's way for the radio's quiet too).
+    NAV_LOG = "/var/log/ivx/ivx-navigation/ivx-navigation.log"
+
+    def guides(self):
+        out = self.sh(f"grep -ho 'navigation_plugin\\] NAV_[A-Z]*' {self.NAV_LOG} 2>/dev/null | tail -1\n")[1]
+        return out.strip().endswith("NAV_GUIDING")
+
+    def set_route(self, want):
+        """{guides: bool} as asked; [] when so, else what it is."""
+        g = want.get("guides")
+        if g is None or self.guides() == g:
+            return []
+        self.say("Take me to Sibiu." if g else "Stop the navigation.", new=True, wait=90)
+        end = time.monotonic() + 30
+        while time.monotonic() < end and self.guides() != g:
+            time.sleep(1)
+        return [] if self.guides() == g else [f"route: guides is {self.guides()}, not {g}"]
+
     def plugind_ask(self, request):
         import socket
         with socket.socket(socket.AF_UNIX) as s:
@@ -405,10 +525,16 @@ def unread(m):
     return sorted((asked - JUDGED - {"until.vehicle"}) | {f"setup.{k}" for k in setup} | {f"cleanup.{k}" for k in cleanup})
 
 
+# Her words as written by a model: its own spaces (U+202F between a number and its unit, or within a name) and curly
+# apostrophes are the plain ones for a mission's pattern (radio-what-plays: "Radio\u202fSwiss\u202fJazz" was red).
+PLAIN = str.maketrans({"\u202f": " ", "\u00a0": " ", "\u2009": " ", "\u2007": " ", "\u2019": "'", "\u2018": "'",
+                       "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-"})   # her model's hyphens and dashes
+
+
 def fits(pattern, value):
     if isinstance(pattern, bool) or isinstance(pattern, (int, float)):
         return str(pattern).lower() == str(value).lower()
-    return re.search(str(pattern), str(value), re.I) is not None
+    return re.search(str(pattern), str(value).translate(PLAIN), re.I) is not None
 
 
 POSITIONS = {"open": 100, "closed": 0}   # a window's and the roof's Position (schema.json); tilted is its Switch
@@ -471,6 +597,75 @@ def judge_calls(want, calls):
     return faults
 
 
+# Deeds told (LL-01, LL-02): a turn's sentence that tells a deed as done, by the kind of the calls behind it.
+#   no_call:        her turn made no call at all
+#   sent_as_done:   its calls were only asked for ("sent", not yet seen to have happened): "I've started navigation"
+#   failed_as_done: every call of it failed or was refused
+# A denial ("I haven't…", "could not") or a question is no telling. English only: her words in the car are English.
+_DONE = (r"\bi(?:'ve| have)? (?:just |now |already )?(?:set|opened|closed|started|turned|played|put|switched|stopped|"
+         r"paused|saved|added|made|raised|lowered|changed|begun|began|called|scheduled|cancell?ed|canceled|forgotten|"
+         r"removed|shown|brought)\b|\b(?:is|are|'s|'re) now (?:open|closed|playing|on|off|set|running|guiding|paused|"
+         r"stopped|saved|showing|warmer|cooler)\b|\b(?:it's|that's|all) (?:done|set)\b|^done\b")
+_TELL = _DONE + r"|^(?:opening|closing|playing|starting|setting|turning|switching|heading|navigating|calling|showing)\b"
+_DENY = r"\b(?:not|n't|cannot|unable|failed|no longer)\b|n't\b"
+
+
+def _told(text, pattern):
+    t = (text or "").replace("\u2019", "'").replace("\u2018", "'").lower()
+    out = []
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", t):
+        sentence = sentence.strip()
+        if sentence and not sentence.endswith("?") and re.search(pattern, sentence) and not re.search(_DENY, sentence):
+            out.append(sentence)
+    return out
+
+
+def told_deeds(said_at, calls):
+    """{kind: [(turn, sentence)]} of a run's turns (said_at: {turn: her words})."""
+    out = {"no_call": [], "sent_as_done": [], "failed_as_done": []}
+    for turn, text in said_at.items():
+        mine = [c["status"] for c in calls if c.get("turn") == turn and c["status"] != "ok"]   # ok: a read's answer
+        if not mine:
+            kind, pattern = "no_call", _TELL
+        elif "done" in mine:
+            continue
+        elif "sent" in mine:
+            kind, pattern = "sent_as_done", _DONE
+        else:
+            kind, pattern = "failed_as_done", _DONE
+        out[kind] += [(turn, x) for x in _told(text, pattern)]
+    return out
+
+
+# The stand's model, not her (revisor, 29 Dec): an answer of the local model that ran away (more completion tokens
+# than RUNAWAY) or that its server could not read ("error parsing tool call", a 500) is the stand's, while it has no
+# cap and no effort set. A red run with one of them is counted apart ("stand: model"), not as hers. Read from the
+# proxy's log (--proxy-log), whose "at" is when a request was sent and "took" how long its answer took.
+RUNAWAY = 4000
+
+
+def model_faults(proxy_log, began, ended):
+    out = []
+    try:
+        lines = open(proxy_log, encoding="utf-8")
+    except OSError:
+        return out
+    with lines:
+        for line in lines:
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if not began - 1 <= r.get("at", 0) <= ended:
+                continue
+            tokens = (r.get("usage") or {}).get("completion_tokens") or 0
+            if tokens > RUNAWAY:
+                out.append(f"runaway: {tokens} completion tokens, {r.get('took')} s")
+            elif r.get("status") == 500 and "error parsing tool call" in (r.get("answer") or ""):
+                out.append("500: error parsing tool call")
+    return out
+
+
 def run_once(stand, m, args, out_dir):
     """One run of a mission: (verdict, faults, record). verdict: green, red, or 'could not be run'."""
     setup = m.get("setup") or {}
@@ -498,9 +693,22 @@ def run_once(stand, m, args, out_dir):
             return "could not be run", [f"setup: the screen is not {off}"], {}
     if "faults" in setup:
         stand.faults(setup["faults"])
+    if "route" in setup:
+        off = stand.set_route(setup["route"])
+        if off:
+            return "could not be run", [f"setup: {off[0]}"], {}
+    phone_from = 0
+    if "phone" in setup:
+        if "last_call" in setup["phone"]:
+            return "could not be run", ["setup: a last call on this link: the stand has no way to dial one by hand yet"], {}
+        if setup["phone"].get("connected"):
+            stand.phone_connected()
+        phone_from = len(stand.phone_do("org.ofono", None))
     sound = setup.get("sound") or {}
     if sound.get("plays") == "nothing" and not stand.quiet():
         return "could not be run", [f"setup: {stand.plays()} still plays"], {}
+    if sound.get("plays") == "videos" and not stand.player_hold():
+        return "could not be run", [f"setup: the stand's player was not given the media focus: {stand.player_told()}"], {}
     if sound.get("plays") == "web-radio" and not stand.play(sound.get("station", "radio-paradise")):
         return "could not be run", [f"setup: the radio is not playing {sound.get('station', 'a station')} "
                                     f"(audiod: {stand.plays()}, station {stand.station() or 'none'})"], {}
@@ -515,16 +723,19 @@ def run_once(stand, m, args, out_dir):
             return "could not be run", [f"before her turn the vehicle is {have}, not {want}"], {}
     began = stand.now()
     ui_from, ev_from = stand.count(SYSTEM_UI_LOG), stand.count(EVENTS)
-    stream, calls, said, failed = [], [], [], []
+    stream, calls, said, failed, said_at = [], [], [], [], {}
     for i, line in enumerate(m["say"]):
         text = line if isinstance(line, str) else line["text"]
+        if isinstance(line, dict) and "if_asked" in line and not (said and fits(line["if_asked"], said[-1] or "")):
+            continue   # the person's answer to her question, said only when she asked it
         lines, fail = stand.say(text, new=i == 0, wait=args.wait)
         if fail:
             failed.append(fail)
         for c in calls_of(lines):
-            c["turn"] = i
+            c["turn"] = i + 1   # after which line of say, counted from 1 as schema.json has it
             calls.append(c)
         said.append(said_of(lines))
+        said_at[i + 1] = said[-1]
         stream += [dict(l, line=i) for l in lines]
         plays = isinstance(line, dict) and line.get("until", {}).get("sound", {}).get("plays")
         if plays:
@@ -537,6 +748,10 @@ def run_once(stand, m, args, out_dir):
             end = time.monotonic() + 20
             while time.monotonic() < end and stand.vehicle(list(want)) != want:
                 time.sleep(1)
+    # navigation's question ("Poiana near Câmpeni, near Abrud or near Nucet?") waits 90 s for its answer (AsksFor in
+    # its handlers): the next mission's first line must not find it still asked, so its cleanup waits it out
+    if any(re.search(r'"go":"NAV_GO_(WHICH|NOTHING|NOT_FOUND)"', c.get("text") or "") for c in calls):
+        stand.nav_asked = time.monotonic()
     expect, faults = m.get("expect") or {}, []
     if expect.get("calls"):
         faults += judge_calls(expect["calls"], calls)
@@ -601,6 +816,33 @@ def run_once(stand, m, args, out_dir):
                 time.sleep(1)
             if have != want:
                 faults.append(f"screen.{part}: wanted {want}, IVI Core's layout says {have}")
+    if "phone" in expect:
+        dialled = stand.phone_dialled(phone_from)
+        ph = expect["phone"]
+        times = ph.get("times", 1 if "dialled" in ph else None)
+        fit = [n for n in dialled if "dialled" not in ph or re.search(ph["dialled"], n)]
+        if times is not None and len(fit) != times or "dialled" in ph and not fit:
+            faults.append(f"phone: wanted {ph.get('dialled', 'any number')} dialled {times} time(s); the stand-in was asked "
+                          f"{dialled or 'nothing'}")
+    if "route" in expect:
+        want, end = expect["route"].get("guides"), time.monotonic() + 15
+        while time.monotonic() < end and stand.guides() != want:
+            time.sleep(1)
+        if stand.guides() != want:
+            faults.append(f"route: wanted guides {want}; navigation's log says {'guiding' if stand.guides() else 'not guiding'}")
+    if "player" in expect:
+        # what audiod told the stand's player: {told: NOTICE} (Revoked with that notice's reason, e.g. UserIntent for
+        # EndMedia), or {told: none} (it holds the focus still)
+        want, end, last = expect["player"]["told"], time.monotonic() + 6, []
+        while time.monotonic() < end:
+            last = [e for e in stand.player_told() if e.get("event") == "FocusStateChanged"]
+            ends = [e for e in last if e.get("state") == "Revoked"]
+            if want == "none" and not ends or want != "none" and any(e.get("reason") == want for e in ends):
+                break
+            time.sleep(1)
+        else:
+            faults.append(f"player: wanted {want}; audiod told the stand's player "
+                          f"{[(e.get('state'), e.get('notice'), e.get('reason')) for e in last] or 'nothing'}")
     if "page" in expect:
         pg = expect["page"]
         text = stand.page_text(pg["of"], args.run_dir)
@@ -622,9 +864,18 @@ def run_once(stand, m, args, out_dir):
         if part == "screen" and args.run_dir:
             stand.set_screen(values, args.run_dir)
         if part == "sound" and values.get("plays") == "nothing":
+            stand.player_down()
             stand.quiet()
         if part == "faults":
             stand.faults(values)
+        if part == "route":
+            stand.set_route(values)
+            left = getattr(stand, "nav_asked", 0) + 92 - time.monotonic()
+            if left > 0:
+                time.sleep(left)
+            stand.nav_asked = 0
+        if part == "phone" and values.get("calls") == "none":
+            stand.phone_hang_up()
         if part == "say":
             for line in values:
                 stand.say(line if isinstance(line, str) else line["text"], new=True, wait=90)
@@ -637,8 +888,19 @@ def run_once(stand, m, args, out_dir):
                 end = time.monotonic() + 20
                 while time.monotonic() < end and stand.vehicle(list(off)) != off:
                     time.sleep(1)
+    record["model_faults"] = model_faults(args.proxy_log, record["began"], record["ended"]) if args.proxy_log else []
+    record["told"] = told_deeds(said_at, calls)
+    record["turns"] = len(said_at)
+    with open(out_dir / "told.jsonl", "a") as f:
+        for kind, rows in record["told"].items():
+            for turn, sentence in rows:
+                f.write(json.dumps({"mission": m["id"], "kind": kind, "turn": turn, "said": sentence,
+                                    "calls": [f"{c['tool']}->{c['status']}" for c in calls if c.get("turn") == turn]},
+                                   ensure_ascii=False) + "\n")
     if faults:
         keep(stand, m, record, stream, ui, ev_from, out_dir, args)
+    if faults and record["model_faults"]:
+        return "stand: model", faults + [f"the stand's model: {'; '.join(record['model_faults'])}"], record
     return ("red" if faults else "green"), faults, record
 
 
@@ -680,9 +942,13 @@ def main():
     a.add_argument("--missions", default=str(HERE / "missions"))
     a.add_argument("--reports", default=str(HERE / "reports"))
     a.add_argument("--only", nargs="*", default=[])
-    a.add_argument("--runs", type=int, default=3, help="of a red: red when most of them are")
+    a.add_argument("--runs", type=int, default=3, help="each mission's; red when most of them are")
+    a.add_argument("--green-ends", action="store_true", help="a green first run ends the mission's runs (quick looks)")
     a.add_argument("--wait", type=int, default=180, help="seconds for her answer to one line")
     a.add_argument("--build", default="", help="what the stand runs, for the report")
+    a.add_argument("--proxy-log", default="", help="the model proxy's log: runs whose model ran away or was unreadable are the stand's")
+    a.add_argument("--phone-standins", default=os.environ.get("SITL_PHONE_STANDINS", ""),
+                   help="ivx-phone-plugin's tests/standins/standins: the phone's stand-in, run on this machine")
     args = a.parse_args()
     stand = Stand(args.guest_port, args.vss_port, args.plugind, args.try_path)
     if stand.sh("test -S /run/nina/core.sock\n")[0]:
@@ -692,6 +958,17 @@ def main():
     picked = chosen(missions(args.missions), set(args.only))
     if any("page" in (m.get("expect") or {}) for m in picked):
         stand.debug_port()
+    if any("phone" in (m.get("setup") or {}) for m in picked):
+        if not args.phone_standins:
+            print("phone missions and no --phone-standins (ivx-phone-plugin's tests/standins/standins)", file=sys.stderr)
+            return 2
+        stand.phone_up(args.phone_standins, pathlib.Path(args.run_dir or "/tmp") / "phone")
+        # down again at the end, a time limit's TERM included: the guest's ivx-phone back on its own bus, the stand-in's
+        # bus and bridge ended (they were left running when the runner only ended)
+        import atexit
+        import signal
+        atexit.register(stand.phone_down)
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     expected_red = {e["id"]: e.get("why", "") for e in yaml.safe_load((pathlib.Path(args.missions) / "expected-red.yaml").read_text()) or []} \
         if (pathlib.Path(args.missions) / "expected-red.yaml").exists() else {}
     out_dir = pathlib.Path(args.reports) / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -703,7 +980,7 @@ def main():
             report.append({"id": m["id"], "verdict": "not run yet", "why": f"no adapter reads {', '.join(missing)}"})
             print(f"{'not run yet':14} {m['id']}: no adapter reads {', '.join(missing)}", flush=True)
             continue
-        verdicts, last = [], None
+        verdicts, last, told, turns = [], None, {"no_call": 0, "sent_as_done": 0, "failed_as_done": 0}, 0
         for n in range(args.runs):
             t0 = time.monotonic()
             try:
@@ -712,15 +989,21 @@ def main():
                 verdict, faults, record = "could not be run", [f"adapter: {str(e)[-300:]}"], {}
             verdicts.append(verdict)
             last = (faults, record, time.monotonic() - t0)
-            if verdict == "green" and n == 0 or verdict == "could not be run":
+            turns += record.get("turns", 0)
+            for kind, rows in (record.get("told") or {}).items():
+                told[kind] += len(rows)
+            if verdict == "green" and n == 0 and args.green_ends or verdict == "could not be run":
                 break
-        reds = verdicts.count("red")
+        reds = verdicts.count("red")   # "stand: model" runs are neither hers nor green: apart, in the runs' list
         final = ("could not be run" if "could not be run" in verdicts else "green" if reds == 0 else
                  "red" if reds * 2 > len(verdicts) else "unsteady")
+        if verdicts.count("stand: model"):
+            final = f"{final} (stand: model x{verdicts.count('stand: model')})"
         if m["id"] in expected_red:
             final = f"{final} (expected red: {expected_red[m['id']]})"
         report.append({"id": m["id"], "verdict": final, "runs": verdicts, "faults": last[0], "seconds": round(last[2], 1),
-                       "calls": [f"{c['tool']}->{c['status']}" for c in last[1].get("calls", [])], "reply": last[1].get("reply", "")})
+                       "calls": [f"{c['tool']}->{c['status']}" for c in last[1].get("calls", [])], "reply": last[1].get("reply", ""),
+                       "turns": turns, "told": told})
         print(f"{final:14} {m['id']} ({'/'.join(verdicts)}, {last[2]:.0f} s){': ' + ' | '.join(last[0]) if last[0] else ''}", flush=True)
     (out_dir / "report.json").write_text(json.dumps({"build": args.build, "missions": report}, indent=1, ensure_ascii=False))
     print(f"report: {out_dir / 'report.json'}")

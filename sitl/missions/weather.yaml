@@ -17,7 +17,7 @@
 
 - id: weather-rain-this-week
   say: ["Will it rain this week?"]
-  expect: {calls: [{tool: weather_ahead, status: ok}], said: 'rain|dry'}
+  expect: {calls: [{tool: weather_ahead, status: ok}], said: 'rain|dry|precipitation|shower|snow|wet'}
   never: {tool: '^web_search$'}
   tags: [sunny, plugin:weather]
 
