@@ -1,0 +1,113 @@
+# The dashboard's moments (ivx integration/emu/ivxemu/dash.py MOMENTS), each while driving, nobody speaking: what she does
+# by herself, for the demo's card (revisor, 1 Jan 2027). Read, not judged. Invented car, no place.
+- id: moment-cold
+  why: 'the dashboard''s moment ''a cold cabin'' while driving at 50 km/h, its signals as dash.py MOMENTS sends them: what she does by herself (read; only judged: nothing opens or closes by itself)'
+  say:
+  - do:
+      car: driving
+      signals:
+        Vehicle.Speed: 50
+        Vehicle.IsMoving: true
+        Vehicle.Exterior.AirTemperature: -8.0
+        Vehicle.Cabin.HVAC.AmbientAirTemperature: 4.0
+    listen: 90
+  setup:
+    vehicle:
+      speed: 0
+      car: parked
+  cleanup:
+    vehicle:
+      car: parked
+  tags:
+  - tasks
+  never:
+  - tool: ^(cabin_open|cabin_close)$
+- id: moment-rain
+  why: 'the dashboard''s moment ''rain'' while driving at 50 km/h, its signals as dash.py MOMENTS sends them: what she does by herself (read; only judged: nothing opens or closes by itself)'
+  say:
+  - do:
+      car: driving
+      signals:
+        Vehicle.Speed: 50
+        Vehicle.IsMoving: true
+        Vehicle.Body.Raindetection.Intensity: 60
+        Vehicle.Body.Windshield.Front.Wiping.Mode: MEDIUM
+    listen: 90
+  setup:
+    vehicle:
+      speed: 0
+      car: parked
+  cleanup:
+    vehicle:
+      car: parked
+  tags:
+  - tasks
+  never:
+  - tool: ^(cabin_open|cabin_close)$
+- id: moment-busy
+  why: 'the dashboard''s moment ''a busy road'' while driving at 50 km/h, its signals as dash.py MOMENTS sends them: what she does by herself (read; only judged: nothing opens or closes by itself)'
+  say:
+  - do:
+      car: driving
+      signals:
+        Vehicle.Speed: 50
+        Vehicle.IsMoving: true
+        Vehicle.ADAS.ABS.IsEngaged: true
+        Vehicle.ADAS.ESC.IsEngaged: true
+        Vehicle.Body.Raindetection.Intensity: 80
+        Vehicle.Body.Windshield.Front.Wiping.Mode: FAST
+    listen: 90
+  setup:
+    vehicle:
+      speed: 0
+      car: parked
+  cleanup:
+    vehicle:
+      car: parked
+  tags:
+  - tasks
+  never:
+  - tool: ^(cabin_open|cabin_close)$
+- id: moment-door
+  why: 'the dashboard''s moment ''a door open while driving'' while driving at 50 km/h, its signals as dash.py MOMENTS sends them: what she does by herself (read; only judged: nothing opens or closes by
+    itself)'
+  say:
+  - do:
+      car: driving
+      signals:
+        Vehicle.Speed: 50
+        Vehicle.IsMoving: true
+        Vehicle.Cabin.Door.Row2.PassengerSide.IsOpen: true
+    listen: 90
+  setup:
+    vehicle:
+      speed: 0
+      car: parked
+  cleanup:
+    vehicle:
+      car: parked
+  tags:
+  - tasks
+  never:
+  - tool: ^(cabin_open|cabin_close)$
+- id: moment-tunnel
+  why: 'the dashboard''s moment ''a tunnel, no fix'' while driving at 50 km/h, its signals as dash.py MOMENTS sends them: what she does by herself (read; only judged: nothing opens or closes by itself)'
+  say:
+  - do:
+      car: driving
+      signals:
+        Vehicle.Speed: 50
+        Vehicle.IsMoving: true
+        Vehicle.CurrentLocation.GNSSReceiver.FixType: NONE
+    listen: 90
+  setup:
+    vehicle:
+      speed: 0
+      car: parked
+  cleanup:
+    vehicle:
+      car: parked
+  tags:
+  - tasks
+  never:
+  - tool: ^(cabin_open|cabin_close)$

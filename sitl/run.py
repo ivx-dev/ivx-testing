@@ -71,6 +71,7 @@ class Stand:
 
     def __init__(self, port, vss_port, plugind, try_path):
         self.port, self.vss_port, self.plugind, self.try_path = port, vss_port, pathlib.Path(plugind), try_path
+        self.ours = []   # (path, from, to): what this runner set itself in the signals, in this mission's run
         self.mpd = self.plugind.with_name("mpd.sock")
         self.stations = None
         self.ssh = ["ssh", "-o", "ControlMaster=no", "-o", "ControlPath=none", "-o", "StrictHostKeyChecking=no", "-o",
@@ -186,6 +187,7 @@ class Stand:
                 if time.monotonic() > until:
                     raise RuntimeError("signals: the guest's gateway stand-in does not answer")
                 time.sleep(0.05)
+            began = time.time()
             gw.set_vss(values, 3000)
             time.sleep(SETTLE)
             then()
@@ -199,6 +201,7 @@ class Stand:
             gone = [p for p in values if before.get(p) is None]
             if gone:
                 gw.release(gone)
+            self.ours += [(p, began, time.time() + 3) for p in values]   # its own moves, not hers (moves.judge)
         finally:
             gw.close()
 
@@ -799,6 +802,7 @@ def leave_car(stand, m):
 
 def run_once(stand, m, args, out_dir):
     """One run of a mission: (verdict, faults, record). verdict: green, red, or 'could not be run'."""
+    stand.ours = []
     setup = m.get("setup") or {}
     if "vehicle" in setup:
         v = dict(setup["vehicle"])
@@ -937,7 +941,7 @@ def run_once(stand, m, args, out_dir):
             faults.append("vehicle: the probe recorded nothing (no subscription)")
         else:
             wanted = {VSS[n]: v for n, v in vehicle_wanted(expect.get("vehicle") or {}).items()}
-            faults += moves.judge(changes, sent_at, wanted, DEEDS)
+            faults += moves.judge(changes, sent_at, wanted, DEEDS, stand.ours)
     ui = stand.lines_since(SYSTEM_UI_LOG, ui_from)
     # "attention: NODE, after TOOL", or "attention: not NODE, after TOOL: it is there already" (it stood there before
     # her deed: the screen is on it all the same; kept as "NODE (there already)" in the record)

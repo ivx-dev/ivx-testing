@@ -102,3 +102,10 @@ def test_readings_paths_as_the_car_reads_them():
                      "never_an_event:\n  - {path: 'Vehicle.Cabin.Seat.{row}.{side}.IsOccupied', why: no log}\n")
         assert run.readings_paths(y) == {"Vehicle.Cabin.HVAC.AmbientAirTemperature", "Vehicle.Cabin.HVAC.Station.Row1.Driver.FanSpeed",
                                          "Vehicle.Cabin.HVAC.Station.Row2.Driver.FanSpeed"}
+
+
+def test_what_the_runner_held_and_set_back_is_nobodys_deed():   # a moment's door held open, then shut again (1 Jan 2027)
+    r = rec((1, DOOR, False), (5, DOOR, True), (40, DOOR, False))
+    assert moves.judge(r, 3, {}, DEEDS, [(DOOR, 4, 43)]) == []
+    assert moves.judge(r, 3, {}, DEEDS, [(DOOR, 4, 30)]) == [f"vehicle: {DOOR} moved to false, not asked"]   # control
+    assert moves.judge(r, 3, {}, DEEDS) == [f"vehicle: {DOOR} moved to false, not asked"]

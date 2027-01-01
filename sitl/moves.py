@@ -108,12 +108,15 @@ def transitions(changes):
     return out
 
 
-def judge(changes, sent_at, wanted, deeds):
+def judge(changes, sent_at, wanted, deeds, ours=()):
     """Faults of one run: each wanted {path: value} must become so after `sent_at`; a path of `deeds` (the paths a
-    deed moves) that changed after `sent_at` and is not wanted is a fault too."""
+    deed moves) that changed after `sent_at` and is not wanted is a fault too. `ours`: (path, from, to), the runner's
+    own setting of a path in that span (a moment's signals held and set back), which is nobody's deed."""
     faults = []
     changes = transitions(changes)
     after = [r for r in changes if r["t"] > sent_at]
+    mine = lambda r: any(r["path"] == p and a <= r["t"] <= b for p, a, b in ours)
+    unasked = [r for r in after if not mine(r)]
     for path, want in wanted.items():
         if any(r["path"] == path and r["value"] == want for r in after):
             continue
@@ -125,7 +128,7 @@ def judge(changes, sent_at, wanted, deeds):
         else:
             last = value_at(changes, path, float("inf"))
             faults.append(f"vehicle: {path} did not become {json.dumps(want)} after her words (last {json.dumps(last)})")
-    for path in sorted({r["path"] for r in after if r["path"] in deeds and r["path"] not in wanted}):
-        moved = [r["value"] for r in after if r["path"] == path]
+    for path in sorted({r["path"] for r in unasked if r["path"] in deeds and r["path"] not in wanted}):
+        moved = [r["value"] for r in unasked if r["path"] == path]
         faults.append(f"vehicle: {path} moved to {json.dumps(moved[-1])}, not asked")
     return faults
