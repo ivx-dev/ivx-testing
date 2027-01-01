@@ -28,10 +28,23 @@ def norm(text):
 
 
 def words(picture, rect=SCREEN):
-    """[(word, x, y, w, h)] in the screen's places, reading order, from the picture's rectangle rect (x, y, w, h)."""
-    from PIL import Image, ImageOps
+    """[(word, x, y, w, h)] in the screen's places, reading order, from the picture's rectangle rect (x, y, w, h). Read
+    twice: by its light, and by its least colour channel, where white letters on a coloured line stand out (the radio's
+    red "No sound from…" over its photo was not read by light, 2 January 2027). The two readings one after the other,
+    each in its reading order: a phrase is found in either (where the light reads a coloured line as noise, the
+    channel reads it right)."""
+    from PIL import Image, ImageChops
     x0, y0, w, h = (int(v) for v in rect)
-    img = Image.open(picture).convert("L").crop((x0, y0, x0 + w, y0 + h))
+    img = Image.open(picture).convert("RGB").crop((x0, y0, x0 + w, y0 + h))
+    r, g, b = img.split()
+    return rows(_read(img.convert("L"), picture, x0, y0)) + rows(_read(ImageChops.darker(ImageChops.darker(r, g), b),
+                                                                        picture, x0, y0))
+
+
+def _read(img, picture, x0, y0):
+    """tesseract's words of one grey picture, in the screen's places."""
+    from PIL import Image, ImageOps
+    w, h = img.size
     img = img.resize((w * SCALE, h * SCALE), Image.LANCZOS)
     if sum(img.resize((1, 1)).getdata()) < 128:      # light letters on dark: turned, tesseract reads dark on light
         img = ImageOps.invert(img)
@@ -50,20 +63,23 @@ def words(picture, rect=SCREEN):
             continue
         bx, by, bw, bh = (int(v) / SCALE for v in f[6:10])
         out.append((f[11].strip(), x0 + bx, y0 + by, bw, bh))
-    return rows(out)
+    return out
 
 
 def rows(ws):
-    """Reading order: a word joins the row whose middle is within 0.6 of its height of its own; rows top down, each
-    left to right (a word's top moves with its letters, its middle does not)."""
+    """Reading order: a word joins the row whose last word's middle is within 0.6 of the shorter one's height of its own;
+    rows top down, each left to right (a word's top moves with its letters, its middle does not; a row's first word
+    may be a tall misread one, 2 January 2027, so the nearest is asked, not the first)."""
     out = []
     for w in sorted(ws, key=lambda t: t[2] + t[4] / 2):
         mid = w[2] + w[4] / 2
-        if out and abs(mid - out[-1][0]) < 0.6 * max(w[4], 1):
-            out[-1][1].append(w)
-        else:
-            out.append([mid, [w]])
-    return [w for _, row in out for w in sorted(row, key=lambda t: t[1])]
+        if out:
+            last = out[-1][-1]
+            if abs(mid - (last[2] + last[4] / 2)) < 0.6 * max(min(w[4], last[4]), 1):
+                out[-1].append(w)
+                continue
+        out.append([w])
+    return [w for row in out for w in sorted(row, key=lambda t: t[1])]
 
 
 def text(ws):
@@ -91,7 +107,10 @@ def find(ws, phrase):
 
 
 def rect_of(layout, app):
-    """The rectangle (x, y, w, h) in which app stands (left or middle), or None."""
+    """The rectangle (x, y, w, h) in which app stands (left or middle; "nina": her panel while open), or None."""
+    if app == "nina":
+        n = layout.get("nina") or {}
+        return tuple(n["rect"]) if n.get("open") and n.get("rect") else None
     for pane in ("left", "middle"):
         p = layout.get(pane) or {}
         if p.get("app") == app and p.get("rect"):
@@ -119,8 +138,17 @@ class Hand:
 
     def _open(self, app, bar_y):
         import time
-        if app == "home":
-            return not self.home() and bool(rect_of(self.stand.layout(), "home"))
+        if app == "home":               # from its top: Home keeps where it was scrolled to
+            if self.home():
+                return False
+            r = rect_of(self.stand.layout(), "home")
+            if r:
+                for _ in range(2):      # between its two columns of cards: a finger that pulls, taps nothing
+                    self.tap_.drag(self.qmp, r[0] + r[2] // 2, r[1] + 40, r[0] + r[2] // 2, r[1] + r[3] - 10)
+                    time.sleep(0.6)
+            return bool(r)
+        if app == "nina":               # her panel beside Home: no tab of its own
+            return not self.home() and bool(rect_of(self.stand.layout(), "nina"))
         if app not in self.places:
             return False
         self.home()

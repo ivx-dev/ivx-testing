@@ -1,0 +1,47 @@
+# The car with no internet (a run with --net offline: the guest's way out cut beforehand, the model's too): what works
+# without it works, and what needs it says so in words a person acts on, where they look. The other cases with no net
+# run here as well: climate, cabin, diagnostics, navigation, the manual, the agenda and Home's cards need no internet.
+- id: offline-weather-says-its-service-does-not-answer
+  page: weather
+  net: offline
+  stands: {page: ["The weather service does not answer", "Stand-in: not the car's place"], page_not: ["Today"]}
+
+- id: offline-feeds-say-no-publisher-can-be-reached
+  page: feeds
+  net: offline
+  stands: {page: ["No publisher can be reached"], page_not: ["The newest stories"]}
+
+- id: offline-home-weather-card-says-so
+  page: home
+  net: offline
+  stands: {page: ["Weather", "The weather service does not answer", "Radio"]}
+
+- id: offline-radio-a-station-says-no-sound
+  page: web-radio
+  net: offline
+  car: parked
+  # its own line, named: the radio keeps the last one's line until it plays again, and a station without sound is
+  # set aside (its tile gone) until the radio starts anew: a run on a radio that already set this one aside cannot say
+  do: [{tap: "Radio Paradise", wait: 12}]
+  expect: {page: ["No sound from Radio Paradise"]}
+  stands: {sound: {radio: stopped}}
+  undo: [{tap_at: [108, 103], wait: 3, if_plays: radio}]
+
+- id: offline-film-a-press-keeps-its-line
+  page: videos
+  net: offline
+  car: parked
+  do: [{tap_at: [213, 380], wait: 16}]     # past the 15 s in which the line went (0.2.4)
+  stands: {page: ["YouTube", "answer"]}    # its line (does not / did not answer) stays after the press
+  undo: [{tap_at: [213, 380], wait: 3, if_plays: film}]
+
+- id: offline-nina-answers-she-cannot-reach-the-internet
+  page: nina
+  net: offline
+  say: "How warm is it in the cabin?"
+  expect: {page: ["reach the internet"]}
+
+- id: offline-nina-her-bar-says-no-internet
+  page: nina
+  net: offline
+  stands: {page: ["no internet"]}

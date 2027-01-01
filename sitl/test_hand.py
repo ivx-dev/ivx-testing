@@ -28,6 +28,16 @@ class Eyes(unittest.TestCase):
         self.assertTrue(hand.has(self.diag, "The car has reported no fault"))
         self.assertTrue(hand.has(self.diag, "Stand-in: these faults are made up"))
 
+    def test_white_words_on_a_coloured_line_over_a_photo(self):
+        # the radio's "No sound from…", red over its photo: read by its least colour channel. CONTROL: by light alone
+        # it is not read (why the second reading is there)
+        from PIL import Image
+        pic = str(DATA / "radio-no-sound.png")
+        self.assertTrue(hand.has(hand.words(pic, (0, 0, 480, 400)), "No sound from SomaFM"))
+        light = hand.rows(hand._read(Image.open(pic).convert("L"), pic, 0, 0))
+        self.assertFalse(hand.has(light, "No sound from SomaFM"))
+        self.assertTrue(hand.find(hand.words(pic, (0, 0, 480, 400)), "Groove Salad"))
+
     def test_what_is_not_there_is_not_read(self):          # the control: a fault that is not on the page
         self.assertFalse(hand.has(self.diag, "The car has reported a fault"))
         self.assertFalse(hand.has(self.cabin, "Front left - open"))

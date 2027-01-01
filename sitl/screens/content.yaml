@@ -6,10 +6,12 @@
 
 - id: weather-says-its-place-is-not-the-cars
   page: weather
+  net: online
   stands: {page: ["Stand-in: not the car's place", "Today"]}
 
 - id: feeds-the-newest-stories
   page: feeds
+  net: online
   stands: {page: ["The newest stories"]}
 
 - id: agenda-without-a-calendar-says-so

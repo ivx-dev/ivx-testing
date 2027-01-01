@@ -3,6 +3,7 @@ tester's own word is not read; the cases and missions on file are well formed.""
 import pathlib
 import unittest
 
+import hand
 import screen_cases
 import agent_missions as tester
 
@@ -90,7 +91,7 @@ class Tester(unittest.TestCase):
 
 class OnFile(unittest.TestCase):
     KEYS = {"id", "page", "ids", "car", "setup", "faults", "actuate", "hold", "do", "expect", "stands", "reset", "undo", "red",
-            "opens", "file"}
+            "opens", "file", "net", "say"}
 
     def test_every_case_is_well_formed(self):
         cs = screen_cases.cases(HERE / "screens")
@@ -100,6 +101,22 @@ class OnFile(unittest.TestCase):
             self.assertLessEqual(set(c), self.KEYS, c["id"])
             self.assertTrue(c.get("expect") or c.get("stands") or c.get("opens") is False, c["id"])
         self.assertTrue(any(c.get("red") for c in cs), "no control")
+
+    def test_a_run_takes_the_cases_of_its_network(self):
+        on, off = screen_cases.cases(HERE / "screens"), screen_cases.cases(HERE / "screens", net="offline")
+        ids_on, ids_off = {c["id"] for c in on}, {c["id"] for c in off}
+        self.assertIn("feeds-the-newest-stories", ids_on - ids_off)          # needs the internet
+        self.assertIn("offline-feeds-say-no-publisher-can-be-reached", ids_off - ids_on)
+        self.assertIn("climate-driver-warmer-by-plus", ids_on & ids_off)      # no net: both
+        self.assertGreaterEqual(len(off), 30)
+        for c in on + off:
+            self.assertIn(c.get("net", "online"), ("online", "offline"), c["id"])
+
+    def test_her_panel_is_a_page(self):
+        lay = {"middle": {"app": "home", "rect": [0, 62, 960, 338]}, "nina": {"open": True, "rect": [960, 0, 320, 400]}}
+        self.assertEqual(hand.rect_of(lay, "nina"), (960, 0, 320, 400))
+        self.assertIsNone(hand.rect_of({**lay, "nina": {"open": False, "rect": [960, 0, 320, 400]}}, "nina"))
+        self.assertEqual(hand.rect_of(lay, "home"), (0, 62, 960, 338))
 
     def test_every_mission_is_well_formed(self):
         ms = tester.missions(HERE / "tester")

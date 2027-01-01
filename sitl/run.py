@@ -351,12 +351,33 @@ class Stand:
             self.sh(f"mkdir -p {DEBUG_DROPIN.rsplit('/', 1)[0]} && printf '[Service]\\nEnvironment=QTWEBENGINE_REMOTE_DEBUGGING="
                     f"127.0.0.1:9222\\n' > {DEBUG_DROPIN} && systemctl daemon-reload && systemctl restart ivx-system-ui.service\n")
             time.sleep(10)
-        with socket.socket() as s:
-            up = s.connect_ex(("127.0.0.1", local)) == 0
-        if not up:
+        import urllib.request
+
+        def answers(port):          # the far end too: a forward whose page port went (System UI restarted) still listens
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=5):
+                    return True
+            except OSError:
+                return False
+        for port in range(local, local + 8):
+            if answers(port):
+                break
+            with socket.socket() as s:
+                taken = s.connect_ex(("127.0.0.1", port)) == 0
+            if taken:
+                continue            # a dead forward of an earlier run holds it: the next port
             subprocess.run([*self.ssh[:-1], "-f", "-N", "-o", "ExitOnForwardFailure=yes", "-L",
-                            f"127.0.0.1:{local}:127.0.0.1:9222", self.ssh[-1]], check=True, timeout=30)
-        self.page_port = local
+                            f"127.0.0.1:{port}:127.0.0.1:9222", self.ssh[-1]], check=True, timeout=30)
+            for _ in range(10):
+                if answers(port):
+                    break
+                time.sleep(1)
+            break
+        else:
+            raise RuntimeError("the pages' debugging port does not answer through any forward")
+        if not answers(port):
+            raise RuntimeError("the pages' debugging port does not answer")
+        self.page_port = port
 
     def page_text(self, of, run_dir):
         """The visible text of a plugin's page, opened as a hand does it (PAGE_WAY), read by the debugging port; then Home."""

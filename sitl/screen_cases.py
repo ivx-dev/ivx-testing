@@ -2,7 +2,8 @@
 """Level 3's scripted cases on the car's screen in a SITL guest: no model; a hand taps and code judges what the page
 then shows and what the car then holds.
 
-  screen_cases.py --guest-port N --run-dir GUEST_RUN_FOLDER --walk WALK.md --out DIR --build TEXT [--cases FOLDER] [--only ID...]
+  screen_cases.py --guest-port N --run-dir GUEST_RUN_FOLDER --walk WALK.md --out DIR --build TEXT [--net online|offline]
+                  [--cases FOLDER] [--only ID...]
 
 A case (sitl/screens/*.yaml):
   id, page (the application, as IVI Core's layout names it), ids (the traceability's test ids, when there are)
@@ -25,6 +26,9 @@ setup, actuate and reset go through the guest's gateway stand-in, as the car's o
 plugins' tokens may set targets only).
   red:      true                                        a control: this case must come out red
   opens:    false                                       the page must NOT come up by its tab (the car's safety)
+  net:      online | offline                            only in a run with the guest's network so (--net); none: both
+  say:      WORDS                                       typed to her (a turn), as a cause, after the first look
+                                                        (a new conversation before it); page nina: her panel
 The causes and the hand act after a first look (before); then the page is looked at again, up to three times, until
 what is expected holds. An expectation that already held before is not caused by the case: the case is red. So a page
 that shows a value anyway cannot pass; the runner's controls (red: true) show that it says so.
@@ -49,13 +53,14 @@ import run         # noqa: E402
 LOOKS, BETWEEN = 3, 1.5
 
 
-def cases(folder, only=()):
+def cases(folder, only=(), net="online"):
+    """The cases of folder, those of only when given, for a run whose guest's network is net (a case with no net: both)."""
     out = []
     for f in sorted(pathlib.Path(folder).glob("*.yaml")):
         for c in yaml.safe_load(f.read_text()) or []:
             c["file"] = f.name
             out.append(c)
-    return [c for c in out if not only or c["id"] in only]
+    return [c for c in out if (not only or c["id"] in only) and c.get("net", net) == net]
 
 
 def paths_of(c):
@@ -208,6 +213,9 @@ class Cases:
                 return rec
             if not self.h.open(c["page"]):
                 raise RuntimeError(f"{c['page']} did not come up by its tab")
+            if c.get("say"):                    # a new conversation: her panel without an earlier turn's words
+                self.stand.sh(f"{self.stand.try_path} -sock {run.SOCK} -do new_conversation\n")
+                time.sleep(1.5)
             _, _, before = self.read(c, f"{c['id']}-before")
             after = {}
 
@@ -216,6 +224,8 @@ class Cases:
                     self.stand.faults(c["faults"])
                 if c.get("actuate"):
                     self.car_says(c["actuate"])
+                if c.get("say"):                # typed to her, as a person would at her panel; her words: her page's
+                    self.stand.say(c["say"], False, wait=30, quiet=4)
                 self.hand_steps(c)
                 for i in range(LOOKS):
                     time.sleep(BETWEEN)
@@ -281,10 +291,13 @@ def main(argv=None):
     a.add_argument("--build", required=True)
     a.add_argument("--cases", default=str(HERE / "screens"))
     a.add_argument("--only", nargs="*", default=[])
+    a.add_argument("--try", dest="try_path", default="/usr/bin/nina-car-try", help="in the guest: her turns typed (say)")
+    a.add_argument("--net", choices=("online", "offline"), default="online",
+                   help="the guest's network as the run found it (offline: its way out cut beforehand, by whoever runs it)")
     args = a.parse_args(argv)
     out = pathlib.Path(args.out)
     (out / "pictures").mkdir(parents=True, exist_ok=True)
-    stand = run.Stand(args.guest_port, args.vss_port, str(out / "plugind.sock"), "")
+    stand = run.Stand(args.guest_port, args.vss_port, str(out / "plugind.sock"), args.try_path)
     stand.forwards()
     stand.debug_port()                  # the film's page, read by it (a test guest's drop-in; System UI restarted once)
     h = hand.Hand(stand, args.run_dir, agent_walk.places(pathlib.Path(args.walk).read_text()), out / "pictures")
@@ -292,12 +305,12 @@ def main(argv=None):
         print("no stand: Home does not come", file=sys.stderr)
         return 2
     runner, recs, t0 = Cases(stand, h, args.vss_port), [], time.monotonic()
-    for c in cases(args.cases, args.only):
+    for c in cases(args.cases, args.only, args.net):
         r = runner.one(c)
         recs.append(r)
         print(f"{'ok ' if r['as_it_must'] else 'BAD'} {r['id']:40} {'green' if r['green'] else 'red'}"
               + (f"  {r.get('error')}" if r.get("error") else ""), flush=True)
-    (out / "cases.json").write_text(json.dumps({"build": args.build, "cases": recs}, indent=1, ensure_ascii=False))
+    (out / "cases.json").write_text(json.dumps({"build": args.build, "net": args.net, "cases": recs}, indent=1, ensure_ascii=False))
     (out / "cases.md").write_text(page_md(recs, args.build, time.monotonic() - t0))
     good = sum(r["as_it_must"] for r in recs)
     print(f"{good} of {len(recs)} as they must\npage: {out / 'cases.md'}")

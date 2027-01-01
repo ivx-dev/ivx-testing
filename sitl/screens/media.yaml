@@ -1,12 +1,14 @@
 # The radio and the film (web-radio and videos, on the left beside Home): a hand plays them; the car's safety holds.
 - id: radio-a-station-plays-by-its-tile
   page: web-radio
+  net: online
   do: [{tap: "Swiss Jazz", wait: 8}]
   expect: {sound: {radio: playing, station: swiss-jazz}}
   undo: [{tap_at: [108, 103], wait: 3, if_plays: radio}]
 
 - id: videos-the-film-plays-by-its-button-parked
   page: videos
+  net: online
   car: parked
   do: [{tap_at: [213, 380], wait: 8}]
   expect: {sound: {film: playing}}
