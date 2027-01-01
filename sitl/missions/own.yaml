@@ -9,3 +9,16 @@ tools:
   - name: sound_stop
     of: nina
     fields: {}
+  # a wish for later, and left in peace (nina-car d0f1ebe: carcore/later.go, peace.go)
+  - name: later_keep      # kept, not done: it answers ok
+    of: nina
+    deed: false
+    fields: {wish: {required: true}, when: {required: true}, tool: {required: true}, arguments: {}, place: {}, street: {}, number: {}, town: {}, choice: {}}
+  - name: later_drop
+    of: nina
+    deed: false
+    fields: {number: {}}
+  - name: leave_in_peace
+    of: nina
+    deed: false
+    fields: {'on': {required: true}, minutes: {}}

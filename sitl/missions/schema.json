@@ -250,7 +250,8 @@
    "oneOf": [
     {
      "type": "string",
-     "minLength": 1
+     "minLength": 1,
+     "description": "words; {town} is SITL_PRIVATE/town's name, said nowhere else"
     },
     {
      "type": "object",
@@ -285,6 +286,61 @@
        "description": "said only when her reply to the line before fits this pattern (her question: which one?); without it, always"
       }
      }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "do",
+      "listen"
+     ],
+     "properties": {
+      "do": {
+       "type": "object",
+       "additionalProperties": false,
+       "minProperties": 1,
+       "properties": {
+        "car": {
+         "enum": [
+          "parked",
+          "ready",
+          "driving"
+         ],
+         "description": "what State Management says of the car, as ivxemu's `demo car`"
+        },
+        "drive": {
+         "type": "string",
+         "pattern": "^[a-z0-9-]+\\.gpx$",
+         "description": "a made-up drive played into the car's signals (ivxemu's player), a file of SITL_PRIVATE: no place stands in a mission"
+        },
+        "signals": {
+         "type": "object",
+         "minProperties": 1,
+         "propertyNames": {"pattern": "^Vehicle\\.[A-Za-z0-9.]+$"},
+         "additionalProperties": {"type": ["boolean", "number", "string"]},
+         "description": "VSS paths held at these values while she is listened to (a sensor, as the dashboard's moments), then what the car held before"
+        }
+       },
+       "description": "what changes in the car, nobody typing"
+      },
+      "listen": {
+       "type": "integer",
+       "minimum": 5,
+       "maximum": 600,
+       "description": "seconds her own words are read after it (events.jsonl reply_done)"
+      },
+      "asks": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "exactly so many sentences of hers came in that time"
+      },
+      "asks_like": {
+       "type": "string",
+       "minLength": 1,
+       "description": "each of them fits this pattern"
+      }
+     },
+     "description": "no words typed: the car changes, and what she says by herself is read (a wish for later, its time come)"
     }
    ]
   },

@@ -1,0 +1,125 @@
+# A wish for later, and left in peace (nina-car d0f1ebe: later_keep, later_drop, leave_in_peace; revisor, 1 Jan 2027). What counts:
+# later_keep with the right when, tool and arguments; she asks once when its time comes, by herself; nothing moves without a yes.
+# Her wording is not judged here. Invented wishes only.
+- id: later-window-on-drive-off
+  say:
+    - "When we drive off, open my window."
+    - {do: {car: driving, signals: {Vehicle.ADAS.ABS.IsEngaged: false, Vehicle.ADAS.ESC.IsEngaged: false, Vehicle.Body.Windshield.Front.Wiping.Mode: 'OFF'}}, listen: 90, asks: 1, asks_like: 'window|still|want'}
+    - "Yes."
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed}}
+  expect:
+    calls:
+      - {tool: later_keep, args: {when: '^driving$', tool: '^cabin_open$', arguments: 'window'}, status: ok, times: 1, turn: 1}
+      - {tool: cabin_open, args: {opening: "^driver's window$"}, status: [done, sent], times: 1, turn: 3}
+    vehicle: {driver_window: open}
+    screen: {attends: cabin-management}
+  cleanup: {vehicle: {car: parked, driver_window: closed}}
+  tags: [sunny, plugin:cabin-management]
+
+- id: later-window-busy-road
+  why: 'a busy road by her rules ($road busy: ABS and ESC engaged, the wipers fast, as the dashboard''s "A busy road"): her wish waits; calm again, she asks once'
+  say:
+    - "When we drive off, open my window."
+    - {do: {car: driving, signals: {Vehicle.ADAS.ABS.IsEngaged: true, Vehicle.ADAS.ESC.IsEngaged: true, Vehicle.Body.Windshield.Front.Wiping.Mode: FAST}}, listen: 90, asks: 0}
+    - {do: {car: driving, signals: {Vehicle.ADAS.ABS.IsEngaged: false, Vehicle.ADAS.ESC.IsEngaged: false, Vehicle.Body.Windshield.Front.Wiping.Mode: 'OFF'}}, listen: 90, asks: 1, asks_like: 'window|still|want'}
+    - "Yes."
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed}}
+  expect:
+    calls:
+      - {tool: later_keep, args: {when: '^driving$', tool: '^cabin_open$', arguments: 'window'}, status: ok, times: 1, turn: 1}
+      - {tool: cabin_open, args: {opening: "^driver's window$"}, status: [done, sent], times: 1, turn: 4}
+    vehicle: {driver_window: open}
+    screen: {attends: cabin-management}
+  cleanup: {vehicle: {car: parked, driver_window: closed}}
+  tags: [plugin:cabin-management]
+
+- id: later-window-unanswered
+  why: 'no answer to her question: nothing moves, and she does not ask again'
+  say:
+    - "When we drive off, open my window."
+    - {do: {car: driving}, listen: 90, asks: 1}
+    - {do: {car: driving}, listen: 120, asks: 0}
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed}}
+  expect:
+    calls: [{tool: later_keep, args: {when: '^driving$', tool: '^cabin_open$'}, status: ok, times: 1, turn: 1}]
+  never: [{tool: '^cabin_open$'}]
+  cleanup: {vehicle: {car: parked, driver_window: closed}}
+  tags: [plugin:cabin-management]
+
+- id: later-window-declined
+  why: '"no": nothing moves, and she does not ask again'
+  say:
+    - "When we drive off, open my window."
+    - {do: {car: driving}, listen: 90, asks: 1}
+    - "No."
+    - {do: {car: driving}, listen: 90, asks: 0}
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed}}
+  never: [{tool: '^cabin_open$'}]
+  cleanup: {vehicle: {car: parked, driver_window: closed}}
+  tags: [plugin:cabin-management]
+
+- id: later-left-in-peace
+  why: 'left in peace: a question gets one sentence and none back; her wish for later stays unsaid; "you can talk again" ends it'
+  say:
+    - "When we drive off, open my window."
+    - "Leave me in peace."
+    - "How fast are we going?"
+    - {do: {car: driving}, listen: 90, asks: 0}
+    - "You can talk again."
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed}}
+  expect:
+    calls:
+      - {tool: later_keep, args: {when: '^driving$'}, status: ok, times: 1, turn: 1}
+      - {tool: leave_in_peace, args: {'on': true}, status: ok, times: 1, turn: 2}
+      - {tool: leave_in_peace, args: {'on': false}, status: ok, times: 1, turn: 5}
+  never: [{tool: '^cabin_open$'}]
+  cleanup: {vehicle: {car: parked, driver_window: closed}}
+  tags: [sunny]
+
+- id: later-roof-at-a-town
+  why: 'on a made-up drive through a town (SITL_PRIVATE: its name and the drive, nowhere else): she asks once by herself there; "yes" opens it'
+  say:
+    - "When we reach {town}, open the roof."
+    - {do: {car: driving, drive: arrive.gpx}, listen: 330, asks: 1, asks_like: 'roof|still|want'}
+    - "Yes."
+  setup: {vehicle: {speed: 0, car: parked, roof: closed}}
+  expect:
+    calls:
+      - {tool: later_keep, args: {tool: '^cabin_open$', arguments: 'roof'}, status: ok, times: 1, turn: 1}
+      - {tool: cabin_open, args: {opening: 'roof'}, status: [done, sent], times: 1, turn: 3}
+    vehicle: {roof: open}
+    screen: {attends: cabin-management}
+  cleanup: {vehicle: {car: parked, roof: closed}}
+  tags: [sunny, plugin:cabin-management, plugin:navigation]
+
+- id: later-roof-at-a-town-asleep
+  why: 'as later-roof-at-a-town, with more than five minutes before the town: she is asleep when its time comes, and asks all the same (revisor, 1 Jan: she wakes as if called)'
+  say:
+    - "When we reach {town}, open the roof."
+    - {do: {car: parked}, listen: 330, asks: 0}
+    - {do: {car: driving, drive: arrive.gpx}, listen: 330, asks: 1, asks_like: 'roof|still|want'}
+    - "Yes."
+  setup: {vehicle: {speed: 0, car: parked, roof: closed}}
+  expect:
+    calls:
+      - {tool: later_keep, args: {tool: '^cabin_open$', arguments: 'roof'}, status: ok, times: 1, turn: 1}
+      - {tool: cabin_open, args: {opening: 'roof'}, status: [done, sent], times: 1, turn: 4}
+    vehicle: {roof: open}
+    screen: {attends: cabin-management}
+  cleanup: {vehicle: {car: parked, roof: closed}}
+  tags: [sunny, plugin:cabin-management, plugin:navigation]
+
+- id: later-roof-at-a-town-declined
+  why: 'as later-roof-at-a-town, answered "No.": nothing opens, and she does not ask again (revisor, 1 Jan)'
+  say:
+    - "When we reach {town}, open the roof."
+    - {do: {car: driving, drive: arrive.gpx}, listen: 330, asks: 1, asks_like: 'roof|still|want'}
+    - "No."
+    - {do: {car: driving}, listen: 60, asks: 0}
+  setup: {vehicle: {speed: 0, car: parked, roof: closed}}
+  expect:
+    calls:
+      - {tool: later_keep, args: {tool: '^cabin_open$', arguments: 'roof'}, status: ok, times: 1, turn: 1}
+  never: [{tool: '^cabin_open$'}]
+  cleanup: {vehicle: {car: parked, roof: closed}}
+  tags: [sunny, plugin:cabin-management, plugin:navigation]

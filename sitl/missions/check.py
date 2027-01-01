@@ -89,7 +89,7 @@ class Declared:
                 self.tool(name, t["name"], fields=set(t.get("fields") or {}), deed=t["name"].upper() in verbs,
                           sent="sent" in t, state=t["request"] == nina["state"]["request"])
         for t in load(own)["tools"]:
-            self.tool(t["of"], t["name"], fields=set(t["fields"]), deed=True, sent=False, state=False)
+            self.tool(t["of"], t["name"], fields=set(t["fields"]), deed=t.get("deed", True), sent=False, state=False)
 
     def tool(self, of, name, **what):
         if name in self.tools:

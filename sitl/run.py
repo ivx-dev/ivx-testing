@@ -28,6 +28,7 @@ import time
 import yaml
 
 HERE = pathlib.Path(__file__).resolve().parent
+EMU = pathlib.Path(os.environ.get("SITL_EMU", str(pathlib.Path.home() / "repo/ivx/ivx/integration/emu")))   # ivx's integration/emu, for demo car gpx
 sys.path.insert(0, str(HERE))      # tap.py beside it (python3 -I leaves the script's folder out)
 import moves  # noqa: E402  (beside it: a deed judged on the recorded change)
 KEY = pathlib.Path.home() / ".local/share/ivxemu/ssh/id_ed25519"
@@ -38,6 +39,7 @@ SYSTEM_UI_LOG = "/var/log/ivx/system-ui/system-ui.log"
 AUDIOD_LOG = "/var/log/ivx/audiod/audiod.log"
 SOCK = "/run/nina/core.sock"
 CAR = "/etc/ivx/vehicle-standin"
+SETTLE = 5   # seconds for a signal to reach her world (her rules read the road each beat)
 FAULTS = "/etc/ivx/diagnostics-standin"
 
 # The mission's names of the vehicle (schema.json's vehicle) and the VSS they read; a door's state True is open.
@@ -126,6 +128,85 @@ class Stand:
             seen.add(seq)
             lines.append(line)
         return lines, failed
+
+    def on_her_own(self, step, turn, faults):
+        """A step of `say` with no words: `do` (the car's state), then her own sentences for `listen` seconds, from
+        her events (reply_done); `asks` and `asks_like` judged here. What she said, joined, as a turn's reply."""
+        start = self.count(EVENTS)
+        def car_moves():
+            if "car" in step["do"]:
+                self.car(step["do"]["car"])
+            if "drive" in step["do"]:
+                self.drive(step["do"]["drive"])
+        if "signals" in step["do"]:
+            self.hold(step["do"]["signals"], step["listen"], car_moves)
+        else:
+            car_moves()
+            time.sleep(step["listen"])
+        hers = []
+        for raw in self.lines_since(EVENTS, start):
+            try:
+                e = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if e.get("ev") == "reply_done" and (e.get("said") or "").strip():
+                hers.append(e["said"].strip())
+        if "asks" in step and len(hers) != step["asks"]:
+            faults.append(f"turn {turn}: wanted {step['asks']} sentence(s) of hers by herself in {step['listen']} s, she said {len(hers)}: {hers!r}")
+        if "asks_like" in step:
+            faults += [f"turn {turn}: /{step['asks_like']}/ is not in {h!r}" for h in hers if not fits(step["asks_like"], h)]
+        return " ".join(hers)
+
+    def drive(self, name):
+        """A made-up drive of SITL_PRIVATE played into the car's signals by ivxemu's player (demo car gpx), in the
+        background; `demo car gpx stop` ends it (cleanup)."""
+        private = pathlib.Path(os.environ["SITL_PRIVATE"])
+        r = subprocess.run([str(EMU / "demo"), "car", "gpx", str(private / name)], cwd=EMU, env=self.demo_env(),
+                           capture_output=True, text=True, timeout=60)
+        if r.returncode:
+            raise RuntimeError(f"drive: {r.stderr.strip()[-300:]}")
+
+    def hold(self, values, seconds, then=lambda: None):
+        """VSS PATH: value held in the car's signals for SECONDS (as the dashboard's moments: a sensor's value, not an
+        actuation), through the guest's gateway stand-in; THEN (the car's state) once they had SETTLE seconds to reach
+        her world. Afterwards what the car held before is set again; a path it held nothing for is let go, which on the
+        guest keeps the last value: a mission says its calm values in a later step (seen 1 Jan 2027)."""
+        sys.path.insert(0, str(EMU))
+        from ivxemu.gateway import FlexGateway
+        r = subprocess.run([str(IVXEMU_PY), "-I", "-B", str(HERE / "vss.py"), "--ssh", shlex.join(self.ssh), "--port",
+                            str(self.vss_port), "get", *values], capture_output=True, text=True, timeout=60)
+        if r.returncode:
+            raise RuntimeError(f"signals: {r.stderr.strip()[-300:]}")
+        before = json.loads(r.stdout)
+        gw = FlexGateway(None, lambda source, kind, detail: None, path=str(pathlib.Path(os.environ["SITL_RUN_DIR"]) / "gw.sock"),
+                         restore=False)
+        try:
+            until = time.monotonic() + 30
+            while not gw.connected():
+                if time.monotonic() > until:
+                    raise RuntimeError("signals: the guest's gateway stand-in does not answer")
+                time.sleep(0.05)
+            gw.set_vss(values, 3000)
+            time.sleep(SETTLE)
+            then()
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                gw.set_vss(values, 3000)
+                time.sleep(1)
+            back = {p: v for p, v in before.items() if v is not None}
+            if back:
+                gw.set_vss(back)
+            gone = [p for p in values if before.get(p) is None]
+            if gone:
+                gw.release(gone)
+        finally:
+            gw.close()
+
+    def drive_stop(self):
+        subprocess.run([str(EMU / "demo"), "car", "gpx", "stop"], cwd=EMU, env=self.demo_env(), capture_output=True, timeout=60)
+
+    def demo_env(self):
+        return dict(os.environ, IVXEMU_DEMO_RUN=os.environ["SITL_RUN_DIR"], IVXEMU_DEMO_PORT=str(self.port))
 
     def now(self):
         return float(self.sh("date +%s.%N")[1].strip() or 0)
@@ -532,6 +613,13 @@ PLAIN = str.maketrans({"\u202f": " ", "\u00a0": " ", "\u2009": " ", "\u2007": " 
                        "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-"})   # her model's hyphens and dashes
 
 
+def town_in(text):
+    """{town}: the name in SITL_PRIVATE/town (name|lat|lon), so that no place stands in a mission or its report's words."""
+    if "{town}" not in text:
+        return text
+    return text.replace("{town}", (pathlib.Path(os.environ["SITL_PRIVATE"]) / "town").read_text().split("|")[0].strip())
+
+
 def fits(pattern, value):
     if isinstance(pattern, bool) or isinstance(pattern, (int, float)):
         return str(pattern).lower() == str(value).lower()
@@ -702,6 +790,13 @@ def model_faults(proxy_log, began, ended):
     return out
 
 
+def leave_car(stand, m):
+    """The stand-in's state as the cleanup says. Left driving, it holds an update that waits for parked (1 Jan 2027)."""
+    car = ((m.get("cleanup") or {}).get("vehicle") or {}).get("car")
+    if car:
+        stand.car(car)
+
+
 def run_once(stand, m, args, out_dir):
     """One run of a mission: (verdict, faults, record). verdict: green, red, or 'could not be run'."""
     setup = m.get("setup") or {}
@@ -772,8 +867,13 @@ def run_once(stand, m, args, out_dir):
             time.sleep(0.3)
     sent_at = time.time()   # this machine's clock, as the record's: a move after this can be hers, none before
     stream, calls, said, failed, said_at = [], [], [], [], {}
+    step_faults = []
     for i, line in enumerate(m["say"]):
-        text = line if isinstance(line, str) else line["text"]
+        if isinstance(line, dict) and "do" in line:   # nobody types: the car changes, and what she says by herself is read
+            said.append(stand.on_her_own(line, i + 1, step_faults))
+            said_at[i + 1] = said[-1]
+            continue
+        text = town_in(line if isinstance(line, str) else line["text"])
         if isinstance(line, dict) and "if_asked" in line and not (said and fits(line["if_asked"], said[-1] or "")):
             continue   # the person's answer to her question, said only when she asked it
         lines, fail = stand.say(text, new=i == 0, wait=args.wait)
@@ -800,7 +900,7 @@ def run_once(stand, m, args, out_dir):
     # its handlers): the next mission's first line must not find it still asked, so its cleanup waits it out
     if any(re.search(r'"go":"NAV_GO_(WHICH|NOTHING|NOT_FOUND)"', c.get("text") or "") for c in calls):
         stand.nav_asked = time.monotonic()
-    expect, faults = m.get("expect") or {}, []
+    expect, faults = m.get("expect") or {}, list(step_faults)
     if expect.get("calls"):
         faults += judge_calls(expect["calls"], calls)
     never = m.get("never") or []
@@ -918,9 +1018,12 @@ def run_once(stand, m, args, out_dir):
             if name not in installed:
                 faults.append(f"market: {name} is not installed")
     ended = stand.now()
-    record = {"id": m["id"], "file": m["_file"], "words": [l if isinstance(l, str) else l["text"] for l in m["say"]],
+    record = {"id": m["id"], "file": m["_file"], "words": [l if isinstance(l, str) else l.get("text") or "(the car: {}; {} s)".format(l["do"], l["listen"]) for l in m["say"]],
               "calls": calls, "reply": reply, "expected": expect, "faults": faults, "stream_failed": failed,
               "began": began, "ended": ended, "attended": record_attended}
+    if any(isinstance(l, dict) and "drive" in (l.get("do") or {}) for l in m["say"]):
+        stand.drive_stop()   # a drive still playing would move the car under the next mission
+    leave_car(stand, m)
     for part, values in (m.get("cleanup") or {}).items():
         if part == "screen" and args.run_dir:
             stand.set_screen(values, args.run_dir)
@@ -941,8 +1044,8 @@ def run_once(stand, m, args, out_dir):
             for line in values:
                 stand.say(line if isinstance(line, str) else line["text"], new=True, wait=90)
         if part == "vehicle":
-            v = vehicle_wanted(values)
-            have = stand.vehicle(list(v))
+            v = vehicle_wanted(values)   # car is told apart; a cleanup of the car alone reads nothing
+            have = stand.vehicle(list(v)) if v else {}
             off = {n: x for n, x in v.items() if have[n] != x}
             if off:
                 stand.actuate(off)
