@@ -170,7 +170,8 @@ class Stand:
     def hold(self, values, seconds, then=lambda: None):
         """VSS PATH: value held in the car's signals for SECONDS (as the dashboard's moments: a sensor's value, not an
         actuation), through the guest's gateway stand-in; THEN (the car's state) once they had SETTLE seconds to reach
-        her world. Afterwards what the car held before is set again; a path it held nothing for is let go, which on the
+        her world. Set again every second from the first to the last (keeping): their term is 3 s, and neither the
+        settle nor THEN may let them lapse (before 2 January 2027 they lapsed for 2 s and all of THEN). Afterwards what the car held before is set again; a path it held nothing for is let go, which on the
         guest keeps the last value: a mission says its calm values in a later step (seen 1 Jan 2027)."""
         sys.path.insert(0, str(EMU))
         from ivxemu.gateway import FlexGateway
@@ -188,13 +189,10 @@ class Stand:
                     raise RuntimeError("signals: the guest's gateway stand-in does not answer")
                 time.sleep(0.05)
             began = time.time()
-            gw.set_vss(values, 3000)
-            time.sleep(SETTLE)
-            then()
-            end = time.monotonic() + seconds
-            while time.monotonic() < end:
-                gw.set_vss(values, 3000)
-                time.sleep(1)
+            with keeping(lambda: gw.set_vss(values, 3000)):
+                time.sleep(SETTLE)
+                then()
+                time.sleep(seconds)
             back = {p: v for p, v in before.items() if v is not None}
             if back:
                 gw.set_vss(back)
@@ -557,6 +555,38 @@ class Stand:
             path.write_bytes(ppm.read_bytes())
         ppm.unlink()
         return path
+
+
+class keeping:
+    """With it, SET runs at once and then every EVERY seconds on a thread of its own, until the block ends."""
+
+    def __init__(self, set_, every=1.0):
+        import threading
+        self.set_, self.every, self.stop = set_, every, threading.Event()
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.failed = None
+
+    def _run(self):
+        while True:
+            try:
+                self.set_()
+            except Exception as e:      # noqa: BLE001  said after the block, not lost on the thread
+                self.failed = e
+                return
+            if self.stop.wait(self.every):
+                return
+
+    def __enter__(self):
+        self.set_()
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.stop.set()
+        self.thread.join(5)
+        if self.failed and not exc[0]:
+            raise RuntimeError(f"signals: keeping them failed: {self.failed}")
+        return False
 
 
 # ---- missions ---------------------------------------------------------------------------------------------------

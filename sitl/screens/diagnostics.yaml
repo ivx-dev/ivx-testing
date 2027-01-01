@@ -1,0 +1,15 @@
+# The car check page (diagnostics): a fault the car reports (its stand-in's file) is shown; none, and it says so.
+- id: diagnostics-a-fault-is-shown
+  page: diagnostics
+  faults: [{code: X0202, unit: brakes, status: present}]
+  expect: {page: ["X0202"], page_not: ["The car has reported no fault"]}
+
+- id: diagnostics-no-fault-said
+  page: diagnostics
+  faults: []
+  stands: {page: ["The car has reported no fault", "Stand-in: these faults are made up"]}
+
+- id: diagnostics-a-stored-fault-is-shown
+  page: diagnostics
+  faults: [{code: X0101, unit: engine, status: stored}]
+  expect: {page: ["X0101"], page_not: ["The car has reported no fault"]}

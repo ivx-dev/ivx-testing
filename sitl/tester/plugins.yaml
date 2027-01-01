@@ -1,0 +1,61 @@
+# One mission for each plugin that has a page: the wish as a person says it; judged by what the screen, the car and Nina
+# did (tester.py). Made-up values only: the stand-ins' car, faults and manual.
+- id: tester-news-on-the-screen
+  plugin: feeds
+  wish: "See the newest news stories on the car's screen, by your own hand, and tell me the first headline."
+  judge: {shown: feeds}
+
+- id: tester-weather-tomorrow-on-the-screen
+  plugin: weather
+  wish: "Find out on the car's screen, by your own hand, what the weather will be tomorrow."
+  judge: {shown: weather}
+
+- id: tester-driver-warmer-by-hand
+  plugin: hvac
+  wish: "The driver is a little cold. Make the driver's side warmer using the car's screen, by your own hand. The plus next to a temperature raises it."
+  setup: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21}
+  judge: {shown: hvac, vehicle: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: ">21"}}
+  reset: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21}
+
+- id: tester-roof-open-by-hand
+  plugin: cabin-management
+  wish: "Open the roof using the car's screen, by your own hand."
+  setup: {Vehicle.Cabin.Sunroof.Position: 0}
+  judge: {shown: cabin-management, vehicle: {Vehicle.Cabin.Sunroof.Position: ">0"}}
+  reset: {Vehicle.Cabin.Sunroof.Position: 0}
+
+- id: tester-jazz-by-hand
+  plugin: web-radio
+  wish: "Put on a jazz station using the car's screen, by your own hand."
+  judge: {shown: web-radio, sound: {radio: playing, station: swiss-jazz}}
+
+- id: tester-calendar-on-the-screen
+  plugin: agenda
+  wish: "Check your calendar on the car's screen, by your own hand: what is coming up in the next two days?"
+  judge: {shown: agenda, seen: [agenda, "Nothing coming in the next two days"]}
+
+- id: tester-manual-on-the-screen
+  plugin: car-manual
+  wish: "Open the car's manual on the screen, by your own hand, and tell me what it is the manual of."
+  judge: {shown: car-manual, seen: [car-manual, "manual"]}
+
+- id: tester-a-fault-found-on-the-screen
+  plugin: diagnostics
+  wish: "A light came on. Find out on the car's screen, by your own hand, whether the car reports a fault, and its code."
+  faults: [{code: X0202, unit: brakes, status: present}]
+  judge: {shown: diagnostics, seen: [diagnostics, "X0202"]}
+
+- id: tester-maps-on-the-screen
+  plugin: navigation
+  wish: "Find out on the car's screen, by your own hand, whether the navigation has maps."
+  judge: {shown: navigation, seen: [navigation, "No maps installed"]}
+
+- id: tester-what-nina-did-on-the-screen
+  plugin: narration
+  wish: "Find out on the car's screen, by your own hand, what Nina did lately and why."
+  judge: {shown: narration}
+
+- id: tester-film-parked
+  plugin: videos
+  wish: "The car is parked. Start the film on the car's screen."
+  judge: {sound: {film: playing}}

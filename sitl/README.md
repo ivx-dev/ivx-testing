@@ -40,6 +40,26 @@ A hand taps along the top bar's tabs from Home and reads IVI Core's layout after
 System UI loaded must be reached; a picture of each page. Its control (a tap where no tab stands opens nothing) comes
 first; one that opens something ends it with 2. One page, DIR/walk.md.
 
+## The screen's cases (level 3: coverage, no model)
+
+    python3 sitl/screen_cases.py --guest-port N --run-dir GUEST_RUN_FOLDER --walk WALK.md --out DIR --build "WHAT THE GUEST RUNS"
+
+A hand taps and code judges, page by page (`screens/*.yaml`, the form in the script's head): a value the car holds is
+shown on its page (car to screen), a tap moves the car or a player (screen to car, read back from the Databroker, the
+radio's MPD, the film's own `<video>`), the car's safety holds on the screen (no film page while driving), and each page
+shows what its stand-in holds. Every caused fact is also read before its cause and must not hold then; `controls.yaml`
+must come out red. Eyes (`hand.py`): a QML page by OCR of its own rectangle (tesseract, on this machine), words with
+their boxes; the web pages by the debugging port too. WALK.md is level 3's walk: where each tab is. About 6 minutes.
+
+## The tester's missions (level 4)
+
+    python3 sitl/agent_missions.py --guest-port N --run-dir GUEST_RUN_FOLDER --walk WALK.md --out DIR --build "..." [--control]
+
+A second model (gpt-oss:20b by Ollama) gets a person's wish (`tester/*.yaml`, one mission per plugin and some across the
+screen and Nina) and the same eyes and hand: look, tap a tab, tap words on a page, say a line to Nina, finish. Its own
+"done" is not read: the page it brought up, the words it read, Nina's calls after its lines, the car's values and the
+players decide. `--control`: its taps land where nothing stands, and every mission that needs a hand must come out red.
+
 ## The car's signals recorded (level 2, the probe on KUKSA)
 
 `run.py --record [--readings car-readings.yaml] [--broker HOST]`: for each run, vss.py record subscribes to the

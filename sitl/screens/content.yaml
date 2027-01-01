@@ -1,0 +1,25 @@
+# What each page shows of its stand-in or its own state, with nothing done: the made-up car's pages say they are made up,
+# the pages without their service say so.
+- id: navigation-without-maps-says-so
+  page: navigation
+  stands: {page: ["Where to", "No maps installed"]}
+
+- id: weather-says-its-place-is-not-the-cars
+  page: weather
+  stands: {page: ["Stand-in: not the car's place", "Today"]}
+
+- id: feeds-the-newest-stories
+  page: feeds
+  stands: {page: ["The newest stories"]}
+
+- id: agenda-without-a-calendar-says-so
+  page: agenda
+  stands: {page: ["No calendar signed in", "Nothing coming in the next two days"]}
+
+- id: manual-of-a-made-up-car
+  page: car-manual
+  stands: {page: ["Owner's manual"]}
+
+- id: narration-what-nina-did-and-why
+  page: narration
+  stands: {page: ["What Nina did and the rules for it"]}

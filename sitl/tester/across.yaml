@@ -1,0 +1,14 @@
+# Across the screen and Nina: what she says and what the screen shows agree.
+- id: tester-nina-makes-it-warmer
+  plugin: hvac
+  wish: "Ask Nina, in your own words, to make it warmer for the driver; then check on the screen that it is."
+  setup: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21}
+  judge: {called: "hvac|climate", vehicle: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: ">21"}}
+  reset: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21}
+
+- id: tester-nina-and-the-screen-on-a-window
+  plugin: cabin-management
+  wish: "Ask Nina whether a window is open, then check on the car's screen which one."
+  setup: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: 100}
+  judge: {said: "(driver|front left).{0,40}window.{0,20}open|window.{0,40}(driver|front left).{0,20}open", shown: cabin-management}
+  reset: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: 0}

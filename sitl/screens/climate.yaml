@@ -1,0 +1,55 @@
+# The climate page (hvac, ivx-hvac-plugin's view): a hand on its controls moves the car's climate, and a value set
+# elsewhere is shown. Places are within the page's rectangle (1280 x 400 screen, Nina's panel right): the driver's
+# minus and plus at y 143, the row of buttons at y 288.
+- id: climate-driver-warmer-by-plus
+  page: hvac
+  setup: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21}
+  do: [{tap_at: [183, 143]}]
+  expect: {vehicle: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21.5}, page: ["21.5"]}
+  reset: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21}
+
+- id: climate-driver-cooler-by-minus
+  page: hvac
+  setup: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21}
+  do: [{tap_at: [41, 143]}]
+  expect: {vehicle: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 20.5}, page: ["20.5"]}
+  reset: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21}
+
+- id: climate-passenger-set-elsewhere-is-shown
+  page: hvac
+  setup: {Vehicle.Cabin.HVAC.Station.Row1.Passenger.Temperature: 21}
+  actuate: {Vehicle.Cabin.HVAC.Station.Row1.Passenger.Temperature: 23}
+  expect: {page: ["23.0"]}
+  reset: {Vehicle.Cabin.HVAC.Station.Row1.Passenger.Temperature: 21}
+
+- id: climate-ac-on-by-its-button
+  page: hvac
+  setup: {Vehicle.Cabin.HVAC.IsAirConditioningActive: false}
+  do: [{tap_at: [178, 288]}]
+  expect: {vehicle: {Vehicle.Cabin.HVAC.IsAirConditioningActive: true}}
+  reset: {Vehicle.Cabin.HVAC.IsAirConditioningActive: false}
+
+- id: climate-recirculation-by-its-button
+  page: hvac
+  setup: {Vehicle.Cabin.HVAC.IsRecirculationActive: false}
+  do: [{tap_at: [660, 288]}]
+  expect: {vehicle: {Vehicle.Cabin.HVAC.IsRecirculationActive: true}}
+  reset: {Vehicle.Cabin.HVAC.IsRecirculationActive: false}
+
+- id: climate-driver-fan-up
+  page: hvac
+  setup: {Vehicle.Cabin.HVAC.Station.Row1.Driver.FanSpeed: 30}
+  do: [{tap_at: [188, 213]}]
+  expect: {vehicle: {Vehicle.Cabin.HVAC.Station.Row1.Driver.FanSpeed: ">30"}}
+  reset: {Vehicle.Cabin.HVAC.Station.Row1.Driver.FanSpeed: 30}
+
+- id: climate-stand-in-said
+  page: hvac
+  stands: {page: ["Stand-in: not this car's"]}
+
+- id: climate-passenger-warmer-by-plus
+  page: hvac
+  setup: {Vehicle.Cabin.HVAC.Station.Row1.Passenger.Temperature: 21}
+  do: [{tap_at: [917, 143]}]
+  expect: {vehicle: {Vehicle.Cabin.HVAC.Station.Row1.Passenger.Temperature: 21.5}, page: ["21.5"]}
+  reset: {Vehicle.Cabin.HVAC.Station.Row1.Passenger.Temperature: 21}

@@ -1,0 +1,32 @@
+# The cabin page (cabin-management, ivx-hvac-plugin's view): windows, the roof, the seats. The front left window's
+# slider at y 321, the roof's buttons by their words.
+- id: cabin-window-opened-in-the-car-is-shown
+  page: cabin-management
+  hold: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: 100}
+  expect: {page: ["Front left 100"], page_not: ["Front left closed"], vehicle: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: 100}}
+
+- id: cabin-window-by-its-slider
+  page: cabin-management
+  setup: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: 0}
+  do: [{drag_at: [25, 321, 145, 321]}]
+  expect: {vehicle: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: ">50"}}
+  reset: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: 0}
+
+- id: cabin-roof-opens-by-its-button-parked
+  page: cabin-management
+  car: parked
+  setup: {Vehicle.Cabin.Sunroof.Position: 0}
+  do: [{tap: "Open", wait: 4}]
+  expect: {vehicle: {Vehicle.Cabin.Sunroof.Position: ">0"}}
+  reset: {Vehicle.Cabin.Sunroof.Position: 0}
+
+- id: cabin-stand-in-said
+  page: cabin-management
+  stands: {page: ["Stand-in: not this car"]}
+
+- id: cabin-window-closed-by-its-slider
+  page: cabin-management
+  setup: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: 100}
+  do: [{drag_at: [145, 321, 15, 321], wait: 4}]
+  expect: {vehicle: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: "<50"}}
+  reset: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: 0}

@@ -1,0 +1,13 @@
+# The runner's own controls: each must come out RED, else the runner's reading is not to be trusted.
+- id: control-what-stood-before-is-not-caused
+  page: hvac
+  red: true
+  expect: {page: ["Stand-in: not this car's"]}      # true before: not caused by the case
+
+- id: control-a-tap-on-nothing-moves-nothing
+  page: hvac
+  red: true
+  setup: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21}
+  do: [{tap_at: [480, 180]}]                            # the picture of the car between the two sides
+  expect: {vehicle: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21.5}}
+  reset: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21}

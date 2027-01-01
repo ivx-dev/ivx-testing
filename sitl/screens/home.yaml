@@ -1,0 +1,18 @@
+# Home (IVI Core's own page): its cards follow the car, as each plugin's collapsed view says it.
+- id: home-a-window-opened-shows-on-the-cabin-card
+  page: home
+  setup: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: 0}
+  actuate: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: 100}
+  expect: {page: ["Front left window open"], page_not: ["All closed"]}
+  reset: {Vehicle.Cabin.Door.Row1.DriverSide.Window.Position: 0}
+
+- id: home-the-climate-card-follows-the-car
+  page: home
+  setup: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21}
+  actuate: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 24}
+  expect: {page: ["24.0"]}
+  reset: {Vehicle.Cabin.HVAC.Station.Row1.Driver.Temperature: 21}
+
+- id: home-its-cards-stand
+  page: home
+  stands: {page: ["Weather", "Radio"]}
