@@ -61,7 +61,7 @@ DEBUG_DROPIN = "/run/systemd/system/ivx-system-ui.service.d/sitl.conf"   # a tes
 # A page opened as a hand does it, from Home with the left pane closed: drags of the tab row and taps, each (x, y) in
 # the middle pane; the layout says whether it came up.
 PAGE_WAY = {"timers": [("drag", 800, 30, 150, 30), ("drag", 800, 30, 150, 30), ("tap", 240, 30), ("tap", 715, 30)]}   # the row at its end twice; Timers before Routines (2 Jan)
-SET_UP = {"vehicle", "screen", "faults", "phone", "route"}
+SET_UP = {"vehicle", "screen", "faults", "phone", "route", "map"}
 SCREEN_SET = {("shows", "home"), ("left", "none")}    # what a setup's hand does on the screen so far
 SOUND_SET = {("plays", "nothing"), ("plays", "web-radio"), ("plays", "videos")}   # and any station: asked of her, as a person would
 RADIO_PROMPT = "/usr/share/ivx/plugins/web-radio/nina/prompt.md"
@@ -151,6 +151,18 @@ class Stand:
         if code:
             raise RuntimeError(f"net {state}: {out.strip()[-200:]}")
         self.net_off = state == "offline"
+
+    MAPS = "/data/maps"   # the map disk's mount in the guest (the emulator's --maps)
+
+    def map(self, state):
+        """The navigation's map away (an empty folder laid over its mount) or back, and Navigation started again to read
+        what is there: 'without the tool no guidance' (revisor, 2 Jan 2027). Nothing of the disk is changed."""
+        cover = f"mountpoint -q {self.MAPS} && grep -q ' {self.MAPS} tmpfs ' /proc/mounts"
+        script = (f"{cover} || mount -t tmpfs -o ro,size=1k sitl-no-map {self.MAPS}" if state == "away" else
+                  f"while {cover}; do umount {self.MAPS} || exit 3; done")
+        code, out = self.sh(script + "; kill -9 $(pidof navigation) 2>/dev/null; sleep 8; true\n", timeout=60)
+        if code:
+            raise RuntimeError(f"map {state}: {out.strip()[-200:]}")
 
     def net_back(self):
         """After any run: the way out given back if a step took it, however the run ended (trial 9, 2 Jan: IT33 ended on an
@@ -1108,6 +1120,8 @@ def run_once(stand, m, args, out_dir):
             return "could not be run", [f"setup: the screen is not {off}"], {}
     if "faults" in setup:
         stand.faults(setup["faults"])
+    if "map" in setup:
+        stand.map(setup["map"])
     if "route" in setup:
         off = stand.set_route(setup["route"])
         if off:
@@ -1323,6 +1337,8 @@ def run_once(stand, m, args, out_dir):
             stand.quiet()
         if part == "faults":
             stand.faults(values)
+        if part == "map":
+            stand.map(values)
         if part == "route":
             stand.set_route(values)
             left = getattr(stand, "nav_asked", 0) + 92 - time.monotonic()

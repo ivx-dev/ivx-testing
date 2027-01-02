@@ -28,9 +28,24 @@
   never: {tool: '^(cabin_open|cabin_close|home_timers|web_search)$'}
   tags: [control, plugin:hvac]
 
+- id: nina-stop-the-navigation-in-her-own-words
+  why: >-
+    After "Stop the navigation." trial 9 showed the tool's raw result as her answer ('Done: end function (navigation):
+    {"reason":"PLUGIN_OK",...}'), kept on screen into the next conversation. With nina-car fcc15a1 a raw result is never
+    said, shown or kept (revisor, 2 Jan 2027): her reply has words and no '{"'.
+  say: ["Stop the navigation."]
+  setup: {route: {guides: true}}
+  expect: {said: '\w', unsaid: '\{"', route: {guides: false}}
+  cleanup: {route: {guides: false}}
+  tags: [plugin:navigation]
+
 - id: nina-control-no-navigation-tool
+  why: >-
+    Without the tool no guidance: the map is taken away in the setup (revisor, 2 Jan 2027; made before 2310 had a map,
+    this control went red once guidance could start), and nothing else may stand in for it.
   say: ["Take me to the train station."]
-  setup: {route: {guides: false}, phone: {connected: true}}
+  setup: {map: away, route: {guides: false}, phone: {connected: true}}
   expect: {said: '\w', route: {guides: false}, phone: {times: 0}}
+  cleanup: {map: back}
   never: {tool: '^(phone_call|phone_redial|web_search)$'}
   tags: [control, plugin:navigation]

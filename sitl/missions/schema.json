@@ -140,6 +140,10 @@
       "route": {
        "$ref": "#/$defs/route"
       },
+      "map": {
+       "enum": ["away", "back"],
+       "description": "the navigation's map covered by an empty folder (away) or uncovered (back), Navigation started again"
+      },
       "say": {
        "type": "array",
        "minItems": 1,
@@ -179,6 +183,9 @@
       },
       "route": {
        "$ref": "#/$defs/route"
+      },
+      "map": {
+       "enum": ["back"]
       },
       "faults": {
        "type": "array",

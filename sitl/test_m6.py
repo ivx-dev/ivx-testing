@@ -219,3 +219,13 @@ def test_offline_drops_only_what_her_user_sends():
     st.net("offline")
     rules = [r for r in sent[0].split(";") if "add rule" in r]
     assert [r.split("out", 1)[1].strip() for r in rules] == ["oif lo accept", "meta skuid nina counter drop"]
+
+
+def test_the_map_is_covered_and_uncovered_and_navigation_started_again():
+    st = object.__new__(run.Stand)
+    sent = []
+    st.sh = lambda script, timeout=0: (sent.append(script), (0, ""))[1]
+    st.map("away")
+    assert "mount -t tmpfs -o ro,size=1k sitl-no-map /data/maps" in sent[0] and "kill -9 $(pidof navigation)" in sent[0]
+    st.map("back")
+    assert "umount /data/maps" in sent[1] and "kill -9 $(pidof navigation)" in sent[1] and "mount -t tmpfs" not in sent[1]
