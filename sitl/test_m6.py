@@ -138,3 +138,22 @@ def test_the_speed_goes_by_the_gateway_and_the_rest_by_actuation():
     done.clear()
     st.set_vehicle({"speed": 0})
     assert done == [("gateway", {"Vehicle.Speed": 0.0})]
+
+
+def test_a_phone_exported_by_an_earlier_runner_counts_as_linked(monkeypatch):
+    monkeypatch.setattr(run.time, "sleep", lambda s: None)
+    st = object.__new__(run.Stand)
+    asked = []
+    def phone_do(daemon, what):
+        asked.append(daemon)
+        raise RuntimeError(f"phone: the stand-in's {daemon} Do: Call failed: An object is already exported for the interface")
+    st.phone_do = phone_do
+    st.phone_connected()
+    assert asked == ["org.bluez", "org.ofono"] and st.phone_is_up
+    st2 = object.__new__(run.Stand)
+    st2.phone_do = lambda daemon, what: (_ for _ in ()).throw(RuntimeError("phone: the stand-in does not answer"))
+    try:
+        st2.phone_connected()
+        raise AssertionError("another failure passed")
+    except RuntimeError as e:
+        assert "does not answer" in str(e)

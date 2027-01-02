@@ -557,8 +557,12 @@ class Stand:
         and modem once, and refuses a second export of the same object ("An object is already exported")."""
         if getattr(self, "phone_is_up", False):
             return
-        self.phone_do("org.bluez", {"phone": {"paired": True, "connected": True, "trusted": True}})
-        self.phone_do("org.ofono", {"modem": {}})
+        for daemon, what in (("org.bluez", {"phone": {"paired": True, "connected": True, "trusted": True}}), ("org.ofono", {"modem": {}})):
+            try:
+                self.phone_do(daemon, what)
+            except RuntimeError as e:   # a stand-in left up by an earlier runner exported it already: linked (trial 9, 2 Jan)
+                if "already exported" not in str(e):
+                    raise
         self.phone_is_up = True
         time.sleep(4)
 
