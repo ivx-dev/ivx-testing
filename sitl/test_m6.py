@@ -98,3 +98,15 @@ def test_a_route_that_did_not_come_says_what_navigation_answered():
     assert told == "nav_start->error: no route: the map has no roads here"
     assert run.route_told([{"tool": "nav_start", "status": "done", "text": "Guiding to a named place"}]) == "nav_start->done"
     assert run.route_told([], "stream ended") == "no navigation call (her stream: stream ended)"
+
+
+def test_the_made_up_place_comes_from_the_run_folder_and_nowhere_else():
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            run.made_up_place(d)
+            raise AssertionError("no file, and a place came")
+        except RuntimeError as e:
+            assert "no made-up place" in str(e) and d not in str(e)
+        pathlib.Path(d, run.MADE_UP).write_text(json.dumps({"latitude": 1.25, "longitude": -2.5}))
+        assert run.made_up_place(d) == {"Vehicle.CurrentLocation.Latitude": 1.25, "Vehicle.CurrentLocation.Longitude": -2.5}

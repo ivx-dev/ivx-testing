@@ -218,8 +218,9 @@ class Stand:
                 self.car(step["do"]["car"])
             if "drive" in step["do"]:
                 self.drive(step["do"]["drive"])
-        if "signals" in step["do"]:
-            self.hold(step["do"]["signals"], step["listen"], car_moves, lapse=step["do"].get("lapse", False))
+        if "signals" in step["do"] or "place" in step["do"]:
+            signals = dict(step["do"].get("signals") or {}, **(made_up_place() if step["do"].get("place") == "made-up" else {}))
+            self.hold(signals, step["listen"], car_moves, lapse=step["do"].get("lapse", False))
         else:
             car_moves()
             time.sleep(step["listen"])
@@ -815,6 +816,21 @@ def readings_paths(file):
 def mission_paths(m):
     """The VSS paths a mission names: its setup's, its expectation's and its cleanup's vehicle."""
     return {VSS[n] for part in ("setup", "expect", "cleanup") for n in ((m.get(part) or {}).get("vehicle") or {}) if n in VSS}
+
+
+MADE_UP = "made-up-place.json"   # in the guest's run folder (SITL_RUN_DIR), never in this repository
+
+
+def made_up_place(run_dir=None):
+    """The car's place for a mission with a map: {latitude, longitude} from the run folder's MADE_UP, as signals. A place
+    invented for the stand, from nobody's drive (revisor, 2 Jan 2027); it stays out of the repository, reports and pictures:
+    only the paths go on, the step's own words keep `place: made-up`."""
+    f = pathlib.Path(run_dir or os.environ["SITL_RUN_DIR"]) / MADE_UP
+    try:
+        got = json.loads(f.read_text())
+        return {"Vehicle.CurrentLocation.Latitude": float(got["latitude"]), "Vehicle.CurrentLocation.Longitude": float(got["longitude"])}
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise RuntimeError(f"place: no made-up place in the run folder ({type(e).__name__})") from None
 
 
 def route_told(calls, failed=None):

@@ -392,6 +392,12 @@
          },
          "description": "the car's signals let go at the gateway's stand-in: a sensor lost"
         },
+        "place": {
+         "enum": [
+          "made-up"
+         ],
+         "description": "the car put at the made-up place of the run folder (made-up-place.json there, never here): its latitude and longitude held as signals"
+        },
         "lapse": {
          "type": "boolean",
          "description": "signals: after listen nothing is set again, so they expire by their 3 s term (a sensor gone stale)"
