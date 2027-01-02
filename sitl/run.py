@@ -110,6 +110,13 @@ class Stand:
                             f"{self.plugind}:/run/ivx-plugind.sock", self.ssh[-1]], check=True, timeout=30)
 
     # ---- her --------------------------------------------------------------------------------------------------
+    def clock(self):
+        """The guest's clock, "HH:MM", as her routines and reminders read it."""
+        code, out = self.sh("date +%H:%M\n", timeout=30)
+        if code or ":" not in out:
+            raise RuntimeError("the guest's clock was not read")
+        return out.strip()
+
     def new_conversation(self):
         """A new conversation of hers, before a mission whose first step is the car's (a `do` step), not words."""
         code, _ = self.sh(f"{self.try_path} -sock {SOCK} -do new_conversation\n", timeout=60)
@@ -682,6 +689,19 @@ def town_in(text):
     return text.replace("{town}", (pathlib.Path(os.environ["SITL_PRIVATE"]) / "town").read_text().split("|")[0].strip())
 
 
+IN_MINUTES = re.compile(r"\{in (\d+) min\}")
+
+
+def times_in(text, clock):
+    """{in N min}: the time N minutes after clock() (the guest's "HH:MM"), as HH:MM: a routine or a reminder at a moment
+    that comes during the mission. Other words stay."""
+    def at(m):
+        h, mi = (int(x) for x in clock().split(":"))
+        t = (h * 60 + mi + int(m.group(1))) % (24 * 60)
+        return f"{t // 60:02d}:{t % 60:02d}"
+    return IN_MINUTES.sub(at, text)
+
+
 def fits(pattern, value):
     if isinstance(pattern, bool) or isinstance(pattern, (int, float)):
         return str(pattern).lower() == str(value).lower()
@@ -960,7 +980,7 @@ def run_once(stand, m, args, out_dir):
             said.append(stand.on_her_own(line, i + 1, step_faults))
             said_at[i + 1] = said[-1]
             continue
-        text = town_in(line if isinstance(line, str) else line["text"])
+        text = times_in(town_in(line if isinstance(line, str) else line["text"]), stand.clock)
         if isinstance(line, dict) and "if_asked" in line and not (said and fits(line["if_asked"], said[-1] or "")):
             continue   # the person's answer to her question, said only when she asked it
         lines, fail = stand.say(text, new=i == opens, wait=args.wait)

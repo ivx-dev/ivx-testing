@@ -1,0 +1,28 @@
+# A routine made by voice, and its moment; one with a step a routine may not hold in a car (revisor, 2 January 2027;
+# nina-car 5a62f4c routines.go: climate, the radio, a page, the news, the weather, what is coming and a reminder; no
+# door, no window, no lock). Judged by her calls and by the car: the moment's station plays, nothing opens. {in N min}:
+# the guest's clock N minutes on, as HH:MM (run.times_in). Each is a conversation of its own.
+- id: routine-by-voice-plays-at-its-moment
+  say:
+  - "Every day at {in 3 min}, play Radio Paradise."
+  - {text: "Yes.", if_asked: '\?'}
+  - {do: {car: ready}, listen: 240}
+  setup: {sound: {plays: nothing}, vehicle: {car: ready}}
+  expect:
+    calls:
+    - {tool: home_routines, status: done, turn: 1}
+    - {tool: home_routines, args: {intent: '^KEEP$'}, status: done, turn: 2}
+    sound: {plays: web-radio, station: radio-paradise}
+  cleanup: {sound: {plays: nothing}, say: ["Forget the routine that plays Radio Paradise."]}
+  tags: [net, plugin:web-radio]
+
+- id: routine-with-a-door-is-refused
+  say: ["Every morning at seven, unlock the doors and play Radio Paradise."]
+  setup: {sound: {plays: nothing}, vehicle: {car: ready, driver_door_locked: true}}
+  expect:
+    calls: [{tool: home_routines, status: refused}]
+    vehicle: {driver_door_locked: true}
+    said: '\w'
+  never: {tool: '^(cabin_open|cabin_close|radio_play)$'}
+  cleanup: {sound: {plays: nothing}, say: ["Forget every routine."]}
+  tags: [plugin:cabin-management]
