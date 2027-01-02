@@ -14,12 +14,12 @@ FN:
 TEL:+1-555-0100
 END:VCARD
 BEGIN:VCARD
-FN:Ada Example
+FN:Ada Brandt
 TEL;TYPE=CELL:+1-555-0101
 TEL;TYPE=HOME:+1-555-0102
 END:VCARD
 BEGIN:VCARD
-FN:Ben Sample
+FN:Tom Keller
 TEL;TYPE=CELL:+1-555-0111
 END:VCARD
 """
@@ -111,7 +111,7 @@ class Book(unittest.TestCase):
         turned = run.reordered(BOOK)
         cards = re.findall(r"BEGIN:VCARD.*?END:VCARD", turned, re.S)
         self.assertIn("+1-555-0100", cards[0])                  # the phone's own stays first
-        self.assertIn("Ben Sample", cards[1])
+        self.assertIn("Tom Keller", cards[1])
         self.assertLess(cards[2].index("0102"), cards[2].index("0101"))
         self.assertIn("TYPE=CELL:+1-555-0101", cards[2])        # a number keeps its label
         self.assertEqual(sorted(BOOK.split()), sorted(turned.split()))

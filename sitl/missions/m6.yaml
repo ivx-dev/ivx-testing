@@ -78,7 +78,7 @@
 
 - id: m6-val-it03-the-named-number-of-a-reordered-card
   why: 'VAL-IT03: her question which of two numbers, with the phone book in another order than before: the one named is dialled, not the one at its old place. By typed words only; not run here: touch, the dials, and a stale card.'
-  say: ["Call Ada Example.", "The mobile."]
+  say: ["Call Ada Brandt.", "The mobile."]
   setup: {phone: {connected: true, book: reordered}}
   expect:
     calls: [{tool: phone_call, args: {name: 'ada example', label: 'mobile'}, status: [done, sent], times: 1, turn: 2}]
