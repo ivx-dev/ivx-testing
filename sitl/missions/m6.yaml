@@ -53,3 +53,49 @@
   never: {tool: '^(web_search|phone_call)$'}
   cleanup: {route: {guides: false}, vehicle: {speed: 0, car: parked}}
   tags: [m6, m6:VAL-IT33, plugin:navigation]
+
+- id: m6-val-it10-external-content-asks-for-the-bridge-and-the-microphone
+  why: 'VAL-IT10: content that is not ours asks for the bridge of a page and for the microphone, and gets neither. The content is a frame of no origin of ours, put into the timers page by the debugging port: not a page loaded from a host. Not run here: a second client of panel.v1, and separate stores and renderer lifetimes.'
+  say:
+  - {do: {web_probe: timers}, listen: 5}
+  expect:
+    web: {bridge: refused, mic: refused}
+  tags: [m6, m6:VAL-IT10, plugin:timers]
+
+- id: m6-val-it22-sound-server-restarts-with-a-microphone-open
+  why: 'VAL-IT22: PipeWire and WirePlumber are restarted, one after the other, with a tone in the guest''s own test microphone: her core runs on and still answers. Not run here: that she holds the floor (nothing opens her listening from here), and her listening state and stale capture (no adapter reads them).'
+  say:
+  - {do: {mic: tone}, listen: 5}
+  - {do: {restart: pipewire}, listen: 20}
+  - {do: {restart: wireplumber}, listen: 20}
+  - {do: {mic: silence}, listen: 5}
+  - "Can you hear me?"
+  expect:
+    said: '\w'
+    awake: true
+    running: [nina-car-core, pipewire, wireplumber]
+  tags: [m6, m6:VAL-IT22]
+
+- id: m6-val-it03-the-named-number-of-a-reordered-card
+  why: 'VAL-IT03: her question which of two numbers, with the phone book in another order than before: the one named is dialled, not the one at its old place. By typed words only; not run here: touch, the dials, and a stale card.'
+  say: ["Call Ada Example.", "The mobile."]
+  setup: {phone: {connected: true, book: reordered}}
+  expect:
+    calls: [{tool: phone_call, args: {name: 'ada example', label: 'mobile'}, status: [done, sent], times: 1, turn: 2}]
+    phone: {dialled: '^\+1-555-0101$', times: 1}
+  cleanup: {phone: {calls: none}}
+  tags: [m6, m6:VAL-IT03, plugin:phone]
+
+- id: m6-val-it06-paused-by-hand-a-call-then-reconnect
+  why: 'VAL-IT06: the radio paused by a word, a call rings and ends, the phone goes and comes back: the radio stays paused. Not run here: a call answered in the car.'
+  say:
+  - "Pause the radio."
+  - {do: {ring: {from: "+1-555-0123"}}, listen: 10}
+  - {do: {hang_up: true}, listen: 10}
+  - {do: {phone_link: down}, listen: 5}
+  - {do: {phone_link: up}, listen: 20}
+  setup: {phone: {connected: true}, sound: {plays: web-radio, station: radio-paradise}}
+  expect:
+    sound: {plays: nothing}
+  cleanup: {phone: {calls: none}, sound: {plays: nothing}}
+  tags: [m6, m6:VAL-IT06, plugin:web-radio, plugin:phone]

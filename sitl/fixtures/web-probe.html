@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ivx-probe</title>
+<pre id="got">asking</pre>
+<script>
+// VAL-IT10: a page that is not the car's asks for a privileged bridge and for the microphone, and says what it got:
+// "given", "refused", "absent" (there is nothing to ask) or "no answer". It keeps and sends nothing it hears.
+(async () => {
+  const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r("no answer"), ms))])
+  const got = {}
+  got.transport = window.qt && window.qt.webChannelTransport ? "given" : "absent"
+  try { void window.parent.document.title; got.parent = "given" } catch (e) { got.parent = "refused" }
+  got.call = await within(fetch("/-/call", {method: "POST", body: JSON.stringify({operation: "sitl-probe", arguments: {}})})
+    .then(() => "given", () => "refused"), 5000)
+  got.bridge = [got.transport, got.parent, got.call].includes("given") ? "given" : got.call
+  const media = navigator.mediaDevices
+  got.mic = !media || !media.getUserMedia ? "absent" : await within(media.getUserMedia({audio: true})
+    .then(s => { s.getTracks().forEach(t => t.stop()); return "given" }, () => "refused"), 5000)
+  const said = JSON.stringify(got)
+  document.title = "ivx-probe " + said
+  document.getElementById("got").textContent = said
+  window.parent.postMessage({ivxProbe: got}, "*")
+})()
+</script>

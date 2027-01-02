@@ -167,6 +167,11 @@ def faults(m, declared):
         except re.error as e:
             yield f"never {not_['tool']!r}: no regular expression: {e}"
             return
+    steps = [s["do"] for s in m["say"] if isinstance(s, dict) and "do" in s]
+    if ("web" in expect) != any("web_probe" in d for d in steps):
+        yield "web: expect.web and a web_probe step come together"
+    if any({"ring", "hang_up", "phone_link"} & set(d) for d in steps) and not m.get("setup", {}).get("phone", {}).get("connected"):
+        yield "ring, hang_up, phone_link: setup has to connect the phone"
     if "control" in tags and "never" not in m:
         yield "a control says what must never be called"
     brings = []

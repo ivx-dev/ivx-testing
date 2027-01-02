@@ -15,8 +15,12 @@ run, and is not red. A mission listed in expected-red.yaml is reported apart: re
 Exit: 0 no red, 1 a red, 2 the stand is not there.
 """
 import argparse
+import array
+import base64
 import datetime
+import io
 import json
+import math
 import os
 import pathlib
 import re
@@ -24,6 +28,7 @@ import shlex
 import subprocess
 import sys
 import time
+import wave
 
 import yaml
 
@@ -56,7 +61,7 @@ WORDS = {"open": True, "closed": False}
 # What the adapters of this runner read; any other expectation makes a mission "not run yet".
 KILLABLE = {"ivx-audiod", "nina-car-core", "nina-car", "ivx-system-ui", "web_radio", "navigation", "supervisor"}   # what a mission may crash
 JUDGED = {"running", "calls", "said", "unsaid", "awake", "vehicle", "screen.attends", "screen.shows", "screen.left", "market", "sound.plays",
-          "sound.station", "page", "phone", "player", "route"}
+          "sound.station", "page", "phone", "player", "route", "web"}
 DEBUG_DROPIN = "/run/systemd/system/ivx-system-ui.service.d/sitl.conf"   # a test guest's only; gone at its next boot
 # A page opened as a hand does it, from Home with the left pane closed: drags of the tab row and taps, each (x, y) in
 # the middle pane; the layout says whether it came up.
@@ -65,6 +70,71 @@ SET_UP = {"vehicle", "screen", "faults", "phone", "route", "map"}
 SCREEN_SET = {("shows", "home"), ("left", "none")}    # what a setup's hand does on the screen so far
 SOUND_SET = {("plays", "nothing"), ("plays", "web-radio"), ("plays", "videos")}   # and any station: asked of her, as a person would
 RADIO_PROMPT = "/usr/share/ivx/plugins/web-radio/nina/prompt.md"
+
+
+# VAL-IT22: the guest's own microphone for a test: a sink of the guest's whose monitor is a source, made the default one.
+# What is put into it is made by code (silence or a tone), so no voice and no real microphone is in it, and nothing of it
+# goes to a loudspeaker: the player is not let fall back to another sink.
+MIC_WAV = "/run/sitl-mic.wav"
+PW = ("export PIPEWIRE_RUNTIME_DIR=/run/pipewire; [ -S /run/pipewire/pipewire-0-manager ] && "
+      "export PIPEWIRE_REMOTE=pipewire-0-manager; ")
+MIC_ID = ("pw-cli ls Node | awk '/^[[:space:]]*id /{id=$2} /node.name = \"sitl_mic\"$/{sub(\",\",\"\",id); print id; exit}'")
+SOUND_UNITS = {"pipewire": "pipewire.service", "wireplumber": "'wireplumber@*.service'"}   # the guest's are system units
+RING_FROM = re.compile(r"\+1-555-01[0-9]{2}")   # made-up numbers only
+
+
+def mic_wav(kind, seconds=2, rate=16000):
+    """A WAV of SECONDS: silence, or a 440 Hz tone at a fifth of full scale; 16 bit mono."""
+    level = {"silence": 0.0, "tone": 0.2 * 32767}[kind]
+    samples = array.array("h", (int(level * math.sin(2 * math.pi * 440 * n / rate)) for n in range(seconds * rate)))
+    if sys.byteorder == "big":
+        samples.byteswap()
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setparams((1, 2, rate, 0, "NONE", ""))
+        w.writeframes(samples.tobytes())
+    return out.getvalue()
+
+
+def reordered(vcards):
+    """VAL-IT03: the phone's book with its options in another order: the people after the first card (the phone's own)
+    reversed, and each one's numbers reversed. Names and numbers stay with each other."""
+    cards = re.findall(r"BEGIN:VCARD.*?END:VCARD", vcards, re.S)
+
+    def turned(card):
+        lines = card.splitlines()
+        at = [i for i, l in enumerate(lines) if l.startswith("TEL")]
+        for i, line in zip(at, [lines[i] for i in reversed(at)]):
+            lines[i] = line
+        return "\n".join(lines)
+    return "\n".join(map(turned, cards[:1] + cards[:0:-1])) + "\n"
+
+
+def probe_js(page):
+    """Run in a plugin's page: first whether that page itself has its bridge (else the probe is blind), then PAGE (the
+    fixture) in a frame of no origin of ours, which may ask for the microphone, and what it says."""
+    return ("""(async () => {
+  const own = await fetch("/-/call", {method: "POST", body: JSON.stringify({operation: "sitl-probe", arguments: {}})})
+    .then(() => "given", () => "refused")
+  const frame = await new Promise(done => {
+    const f = document.createElement("iframe")
+    f.setAttribute("sandbox", "allow-scripts")
+    f.setAttribute("allow", "microphone")
+    addEventListener("message", e => { if (e.source === f.contentWindow && e.data && e.data.ivxProbe) { done(e.data.ivxProbe); f.remove() } })
+    setTimeout(() => { done(null); f.remove() }, 15000)
+    f.srcdoc = PAGE
+    document.body.append(f)
+  })
+  return {own, frame}
+})()""".replace("PAGE", json.dumps(page)))
+
+
+def judge_web(want, got):
+    """The faults of what the external page got against {bridge: refused, mic: refused}; no answer is no refusal."""
+    if not got:
+        return ["web: the probe page never said what it got"]
+    ok = {"bridge": {"refused"}, "mic": {"refused", "absent"}}
+    return [f"web: {k} wanted refused, the page got {got.get(k)!r} ({got})" for k in want if got.get(k) not in ok[k]]
 
 
 class Stand:
@@ -177,6 +247,45 @@ class Stand:
                         raise
                     time.sleep(10)
 
+    def mic(self, kind):
+        """The guest's test microphone (MIC_WAV's comment) carrying KIND (silence, tone) over and over, or off. Both units
+        start again by themselves when PipeWire goes, as a device that stays plugged in."""
+        stop = ("systemctl stop sitl-mic-play.service sitl-mic.service 2>/dev/null; "
+                "systemctl reset-failed sitl-mic-play.service sitl-mic.service 2>/dev/null; ")
+        if kind == "off":
+            self.mic_on = False
+            code, out = self.sh(stop + f"rm -f {MIC_WAV}; true\n")
+        else:
+            unit = ("systemd-run --quiet -p Restart=always -p RestartSec=1 -p StartLimitIntervalSec=0 "
+                    "--setenv=PIPEWIRE_RUNTIME_DIR=/run/pipewire --unit=")
+            wav = base64.encodebytes(mic_wav(kind)).decode()
+            self.mic_on = True   # from here on there is something to take away
+            code, out = self.sh(
+                f"{stop}\nbase64 -d > {MIC_WAV} <<'EOF' || exit 3\n{wav}EOF\n"
+                f"{unit}sitl-mic pw-loopback --capture-props='media.class=Audio/Sink node.name=sitl_mic_in' "
+                "--playback-props='media.class=Audio/Source node.name=sitl_mic' || exit 3\n"
+                f"{unit}sitl-mic-play sh -c 'pw-cli ls Node | grep -q sitl_mic_in || exit 1; exec pw-play --target sitl_mic_in "
+                f"-P \"{{ node.dont-fallback = true node.dont-reconnect = true }}\" {MIC_WAV}' || exit 3\n")
+        if code:
+            raise RuntimeError(f"mic {kind}: {out.strip()[-200:]}")
+        if kind != "off":
+            self.mic_default()
+
+    def mic_default(self):
+        """The test microphone there (within 20 s) and the default source."""
+        code, out = self.sh(f"{PW}for i in $(seq 40); do ID=$({MIC_ID}); [ -n \"$ID\" ] && break; sleep 0.5; done; "
+                            "[ -n \"$ID\" ] || exit 4; wpctl set-default $ID\n")
+        if code:
+            raise RuntimeError(f"mic: the test microphone is not there or not the default ({code}) {out.strip()[-200:]}")
+
+    def restart(self, what):
+        """PipeWire or WirePlumber restarted in the guest; the test microphone, when on, there again after it."""
+        code, out = self.sh(f"systemctl restart {SOUND_UNITS[what]}\n", timeout=90)
+        if code:
+            raise RuntimeError(f"restart {what}: {out.strip()[-200:]}")
+        if getattr(self, "mic_on", False):
+            self.mic_default()
+
     def release(self, paths):
         """The car's signals PATHS let go at the gateway's stand-in: no value comes any more (a sensor lost)."""
         sys.path.insert(0, str(EMU))
@@ -235,6 +344,18 @@ class Stand:
         def car_moves():
             if "call" in step["do"]:
                 self.phone_call(step["do"]["call"])
+            if "mic" in step["do"]:
+                self.mic(step["do"]["mic"])
+            if "restart" in step["do"]:
+                self.restart(step["do"]["restart"])
+            if "web_probe" in step["do"]:
+                self.web_probe(step["do"]["web_probe"], self.run_dir)
+            if "ring" in step["do"]:
+                self.ring(step["do"]["ring"]["from"])
+            if "hang_up" in step["do"]:
+                self.phone_hang_up()
+            if "phone_link" in step["do"]:
+                self.phone_link(step["do"]["phone_link"] == "up")
             if "heard" in step["do"]:
                 self.heard(step["do"]["heard"])
             if "net" in step["do"]:
@@ -519,9 +640,8 @@ class Stand:
             raise RuntimeError("the pages' debugging port does not answer")
         self.page_port = port
 
-    def page_text(self, of, run_dir):
-        """The visible text of a plugin's page, opened as a hand does it (PAGE_WAY), read by the debugging port; then Home."""
-        import cdp
+    def open_page(self, of, run_dir):
+        """A plugin's page opened as a hand does it (PAGE_WAY)."""
         import tap
         qmp = str(pathlib.Path(run_dir) / "qmp.sock")
         if self.set_screen({"shows": "home", "left": "none"}, run_dir):
@@ -536,12 +656,34 @@ class Stand:
         if self.screen()["shows"] != of:
             raise RuntimeError(f"page: {of} did not come up (the middle shows {self.screen()['shows']})")
         time.sleep(1)
+
+    def page_text(self, of, run_dir):
+        """The visible text of a plugin's page, opened as a hand does it, read by the debugging port; then Home."""
+        import cdp
+        self.open_page(of, run_dir)
         texts = cdp.text(self.page_port, f"ivx-card://{of}/")
         full = [t for u, t in texts.items() if "kind=full" in u]
         self.set_screen({"shows": "home"}, run_dir)
         if not full:
             raise RuntimeError(f"page: the port lists no full page of {of}")
         return full[0] or ""
+
+    def web_probe(self, of, run_dir):
+        """VAL-IT10: the fixture page, as content that is not ours, in a frame of plugin OF's page (put there by the
+        debugging port: nothing of the product is changed); what it was given stays in self.probe."""
+        import cdp
+        if not run_dir:
+            raise RuntimeError("web_probe: no --run-dir (the hand's monitor)")
+        self.open_page(of, run_dir)
+        pages = [p for p in cdp.pages(self.page_port) if p.get("url", "").startswith(f"ivx-card://{of}/") and "kind=full" in p["url"]]
+        if not pages:
+            raise RuntimeError(f"web_probe: the port lists no full page of {of}")
+        ws = re.sub(r"//[^/]+", f"//127.0.0.1:{self.page_port}", pages[0]["webSocketDebuggerUrl"], count=1)
+        got = cdp.evaluate(ws, probe_js((HERE / "fixtures" / "web-probe.html").read_text()), timeout=40, await_promise=True)
+        self.set_screen({"shows": "home"}, run_dir)
+        if not got or got.get("own") != "given":
+            raise RuntimeError(f"web_probe: {of}'s own page does not reach its bridge, so a refusal would say nothing ({got})")
+        self.probe = got.get("frame")
 
     # The phone's stand-in (busbridge.py): on this machine, its private bus reached by the guest's ivx-phone through an
     # ssh -R forward and a /run drop-in (gone at the guest's next boot).
@@ -556,6 +698,7 @@ class Stand:
         folder.mkdir(parents=True, exist_ok=True)
         bus, front = folder / "bus", folder / "front"
         self.phone_procs = []
+        self.standins = pathlib.Path(standins)
         if not bus.exists():
             self.phone_procs.append(subprocess.Popen([sys.executable, "-I", str(pathlib.Path(standins) / "privbus.py"), str(folder)],
                                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
@@ -587,10 +730,21 @@ class Stand:
             raise RuntimeError(f"phone: the stand-in's {daemon} {method}: {r.stderr.strip()[:200]}")
         return json.loads(json.loads(r.stdout)["data"][0])
 
-    def phone_connected(self):
+    def phone_connected(self, book="plain"):
         """The phone paired, connected and its modem up, once per run of the runner: the stand-in exports its device
-        and modem once, and refuses a second export of the same object ("An object is already exported")."""
-        if getattr(self, "phone_is_up", False):
+        and modem once, and refuses a second export of the same object ("An object is already exported"). BOOK
+        "reordered": its contacts in another order (reordered); another book than it had is fetched by a reconnect."""
+        up, had = getattr(self, "phone_is_up", False), getattr(self, "phone_book", "plain")
+        if book != had:
+            text = (self.standins / "vcards" / "pb.vcf").read_text()
+            self.phone_do("org.bluez.obex", {"book": {"book": "pb", "vcards": reordered(text) if book == "reordered" else text}})
+            self.phone_book = book
+        if up:
+            if book != had:
+                self.phone_link(False)
+                time.sleep(2)
+                self.phone_link(True)
+                time.sleep(4)
             return
         for daemon, what in (("org.bluez", {"phone": {"paired": True, "connected": True, "trusted": True}}), ("org.ofono", {"modem": {}})):
             try:
@@ -625,6 +779,20 @@ class Stand:
         last = self.sh(f"awk '/aud.start /{{n=NR}} {{l[NR]=$0}} END{{for(i=n;i<=NR;i++) print l[i]}}' {AUDIOD_LOG} | "
                        "grep -E 'capture\\.(granted|ended) nina ' | tail -n 1\n")[1]
         return "nina" if "capture.granted" in last else "nobody"
+
+    def ring(self, number):
+        """A call comes in from NUMBER (made-up ones only); the phone has to be connected (setup's phone)."""
+        if not RING_FROM.fullmatch(number):
+            raise RuntimeError("ring: only made-up numbers, +1-555-01xx")
+        if not getattr(self, "phone_is_up", False):
+            raise RuntimeError("ring: no phone is connected (setup: phone connected)")
+        got = self.phone_do("org.ofono", {"ring": {"number": number}})
+        if not got.get("path"):
+            raise RuntimeError(f"ring: the stand-in made no call ({got})")
+
+    def phone_link(self, up):
+        """The phone goes out of range, or comes back (the stand-in's BlueZ)."""
+        self.phone_do("org.bluez", {"connect": {"on": up}})
 
     def phone_dialled(self, since):
         """The numbers the stand-in's oFono was asked to dial, after its log's first `since` entries."""
@@ -1095,6 +1263,7 @@ def opened_by(say):
 def run_once(stand, m, args, out_dir):
     """One run of a mission: (verdict, faults, record). verdict: green, red, or 'could not be run'."""
     stand.ours = []
+    stand.run_dir, stand.probe = args.run_dir, None
     setup = m.get("setup") or {}
     if "vehicle" in setup:
         v = dict(setup["vehicle"])
@@ -1131,7 +1300,7 @@ def run_once(stand, m, args, out_dir):
         if "last_call" in setup["phone"]:
             return "could not be run", ["setup: a last call on this link: the stand has no way to dial one by hand yet"], {}
         if setup["phone"].get("connected"):
-            stand.phone_connected()
+            stand.phone_connected(setup["phone"].get("book", "plain"))
         phone_from = len(stand.phone_do("org.ofono", None))
     sound = setup.get("sound") or {}
     if sound.get("plays") == "nothing" and not stand.quiet():
@@ -1286,6 +1455,8 @@ def run_once(stand, m, args, out_dir):
         if times is not None and len(fit) != times or "dialled" in ph and not fit:
             faults.append(f"phone: wanted {ph.get('dialled', 'any number')} dialled {times} time(s); the stand-in was asked "
                           f"{dialled or 'nothing'}")
+    if "web" in expect:
+        faults += judge_web(expect["web"], stand.probe)
     if "running" in expect:
         gone = stand.running(expect["running"])
         if gone:
@@ -1328,6 +1499,8 @@ def run_once(stand, m, args, out_dir):
               "began": began, "ended": ended, "attended": record_attended}
     if any(isinstance(l, dict) and "drive" in (l.get("do") or {}) for l in m["say"]):
         stand.drive_stop()   # a drive still playing would move the car under the next mission
+    if getattr(stand, "mic_on", False):
+        stand.mic("off")
     leave_car(stand, m)
     for part, values in (m.get("cleanup") or {}).items():
         if part == "screen" and args.run_dir:
@@ -1433,7 +1606,7 @@ def main():
         return 2
     stand.forwards()
     picked = chosen(missions(args.missions), set(args.only))
-    if any("page" in (m.get("expect") or {}) for m in picked):
+    if any("page" in (m.get("expect") or {}) or "web" in (m.get("expect") or {}) for m in picked):
         stand.debug_port()
     if any("phone" in (m.get("setup") or {}) for m in picked):
         if not args.phone_standins:
@@ -1464,6 +1637,11 @@ def main():
                 verdict, faults, record = run_once(stand, m, args, out_dir)
             except (RuntimeError, OSError, subprocess.SubprocessError) as e:   # an adapter's, not hers: the next mission
                 verdict, faults, record = "could not be run", [f"adapter: {str(e)[-300:]}"], {}
+                if getattr(stand, "mic_on", False):   # a step that failed: the test microphone does not stay
+                    try:
+                        stand.mic("off")
+                    except (RuntimeError, OSError, subprocess.SubprocessError) as still:
+                        faults.append(f"mic off: {still}")
             try:
                 stand.net_back()
             except (RuntimeError, OSError, subprocess.SubprocessError) as e:

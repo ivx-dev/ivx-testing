@@ -56,7 +56,7 @@ def _recv(s):
                 return text.decode(errors="replace")
 
 
-def evaluate(ws_url, expression, timeout=10):
+def evaluate(ws_url, expression, timeout=10, await_promise=False):
     u = urllib.parse.urlparse(ws_url)
     with socket.create_connection((u.hostname, u.port), timeout=timeout) as s:
         key = base64.b64encode(os.urandom(16)).decode()
@@ -67,7 +67,8 @@ def evaluate(ws_url, expression, timeout=10):
             head += _recv_exact(s, 1)
         if b" 101 " not in head.split(b"\r\n", 1)[0]:
             raise OSError("the page refused the websocket")
-        _send(s, json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": expression, "returnByValue": True}}))
+        _send(s, json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": expression, "returnByValue": True,
+                                                                          "awaitPromise": await_promise}}))
         while True:
             m = json.loads(_recv(s))
             if m.get("id") == 1:
