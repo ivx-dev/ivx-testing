@@ -283,6 +283,31 @@ class Stand:
         finally:
             gw.close()
 
+    def set_signals(self, values):
+        """VSS PATH: value set once at the guest's gateway stand-in, with no term: a sensor's value that stays (the car's speed
+        after a mission). The broker lets no client actuate a sensor (PERMISSION_DENIED, trial 8, 2 Jan 2027)."""
+        sys.path.insert(0, str(EMU))
+        from ivxemu.gateway import FlexGateway
+        gw = FlexGateway(None, lambda source, kind, detail: None, path=str(pathlib.Path(os.environ["SITL_RUN_DIR"]) / "gw.sock"),
+                         restore=False)
+        try:
+            until = time.monotonic() + 30
+            while not gw.connected():
+                if time.monotonic() > until:
+                    raise RuntimeError("signals: the guest's gateway stand-in does not answer")
+                time.sleep(0.05)
+            gw.set_vss(values)
+        finally:
+            gw.close()
+
+    def set_vehicle(self, wanted):
+        """As a setup or a cleanup wants the car: the speed (a sensor) by the gateway, the rest by actuation as Cabin moves them."""
+        wanted = dict(wanted)
+        if "speed" in wanted:
+            self.set_signals({VSS["speed"]: float(wanted.pop("speed"))})
+        if wanted:
+            self.actuate(wanted)
+
     def drive_stop(self):
         subprocess.run([str(EMU / "demo"), "car", "gpx", "stop"], cwd=EMU, env=self.demo_env(), capture_output=True, timeout=60)
 
@@ -1007,7 +1032,7 @@ def run_once(stand, m, args, out_dir):
             have = stand.vehicle(list(vehicle_wanted(v)))
             off = {n: x for n, x in vehicle_wanted(v).items() if have[n] != x}
             if off:
-                stand.actuate(off)
+                stand.set_vehicle(off)
                 end = time.monotonic() + 20
                 while time.monotonic() < end and any(stand.vehicle(list(off))[n] != x for n, x in off.items()):
                     time.sleep(1)
@@ -1253,7 +1278,7 @@ def run_once(stand, m, args, out_dir):
             have = stand.vehicle(list(v)) if v else {}
             off = {n: x for n, x in v.items() if have[n] != x}
             if off:
-                stand.actuate(off)
+                stand.set_vehicle(off)
                 end = time.monotonic() + 20
                 while time.monotonic() < end and stand.vehicle(list(off)) != off:
                     time.sleep(1)

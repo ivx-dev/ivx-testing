@@ -126,3 +126,15 @@ def test_a_route_starts_at_the_made_up_place_when_the_run_folder_has_one(monkeyp
         done.clear(); now["guides"] = False
         assert st.set_route({"guides": True}) == []
         assert done[0] == ("hold", ["Vehicle.CurrentLocation.Latitude", "Vehicle.CurrentLocation.Longitude"]) and done[1] == ("say",)
+
+
+def test_the_speed_goes_by_the_gateway_and_the_rest_by_actuation():
+    st = object.__new__(run.Stand)
+    done = []
+    st.set_signals = lambda values: done.append(("gateway", values))
+    st.actuate = lambda values: done.append(("actuate", values))
+    st.set_vehicle({"speed": 0, "trunk": "closed"})
+    assert done == [("gateway", {"Vehicle.Speed": 0.0}), ("actuate", {"trunk": "closed"})]
+    done.clear()
+    st.set_vehicle({"speed": 0})
+    assert done == [("gateway", {"Vehicle.Speed": 0.0})]
