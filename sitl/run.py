@@ -139,12 +139,12 @@ class Stand:
             raise RuntimeError(f"heard {seat}: {out.strip()[-200:]}")
 
     def net(self, state):
-        """The guest's way out: offline drops every packet that leaves it but for lo and what is already open (the
-        2 January method: a table of this runner's, in memory only); online takes the table away."""
+        """The unit's way out: offline drops every packet that her user (nina) sends but for lo, nothing by address, so the
+        stand's own link (ssh, the forwards) is never hit (revisor, 2 Jan 2027: the earlier drop of all that leaves cut the
+        runner's ssh at times); a table of this runner's, in memory only. online takes the table away."""
         if state == "offline":
             script = ("nft add table inet sitl_offline; nft add chain inet sitl_offline out '{ type filter hook output priority 0; }'; "
-                      "nft add rule inet sitl_offline out oif lo accept; nft add rule inet sitl_offline out ct state established,related accept; "
-                      "nft add rule inet sitl_offline out counter drop\n")
+                      "nft add rule inet sitl_offline out oif lo accept; nft add rule inet sitl_offline out meta skuid nina counter drop\n")
         else:
             script = "nft delete table inet sitl_offline 2>/dev/null; true\n"
         code, out = self.sh(script, timeout=30)

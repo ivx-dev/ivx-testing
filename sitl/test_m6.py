@@ -210,3 +210,12 @@ def test_a_guest_that_does_not_finish_is_named_by_its_script_and_the_way_out_is_
     st2.net, st2.net_off = net, True
     st2.net_back()
     assert tries == ["online"] * 3
+
+
+def test_offline_drops_only_what_her_user_sends():
+    st = object.__new__(run.Stand)
+    sent = []
+    st.sh = lambda script, timeout=0: (sent.append(script), (0, ""))[1]
+    st.net("offline")
+    rules = [r for r in sent[0].split(";") if "add rule" in r]
+    assert [r.split("out", 1)[1].strip() for r in rules] == ["oif lo accept", "meta skuid nina counter drop"]
