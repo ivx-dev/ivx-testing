@@ -161,6 +161,50 @@ class Ring(unittest.TestCase):
         self.assertEqual(s.done, [])
 
 
+class Dial(unittest.TestCase):
+    def turned(self, s, **step):
+        real = run.subprocess.run
+        self.pressed = []
+
+        def fake(cmd, **k):
+            s.said.append(" ".join(cmd[1:]))
+            self.pressed.append(cmd[1:])
+            return types.SimpleNamespace(returncode=0, stderr="")
+        run.subprocess.run = fake
+        try:
+            s.on_her_own({"do": {"dial": step}, "listen": 5}, 1, [])
+        finally:
+            run.subprocess.run = real
+
+    @no_sleep
+    def test_the_hold_is_written_before_the_keys(self):
+        s = FakeStand()
+        s.port = 2222
+        import os
+        os.environ.setdefault("SITL_RUN_DIR", "/nonexistent")
+        self.turned(s, hold_ms=15000, turns=["right forward", "right press"])
+        self.assertIn("IVX_DIALS_STANDIN_HOLD=/run/sitl-dials-hold", s.said[0])
+        self.assertIn("systemctl restart ivx-dials-standin.service", s.said[0])
+        self.assertEqual(s.said[1:], ["echo 15000 > /run/sitl-dials-hold && chmod 644 /run/sitl-dials-hold\n",
+                                      "dial right forward", "dial right press"])
+        del s.said[:]
+        self.turned(s, hold_ms=0, turns=[])
+        self.assertEqual(s.said, ["echo 0 > /run/sitl-dials-hold && chmod 644 /run/sitl-dials-hold\n"])   # laid once
+        s.dial_off()
+        self.assertEqual((s.said[-1], s.held), ("rm -f /run/sitl-dials-hold\n", False))
+
+    def test_no_stand_in_no_press(self):
+        s = FakeStand()
+        s.sh = lambda script, timeout=60: (3, "")
+        with self.assertRaises(RuntimeError):
+            self.turned(s, hold_ms=500, turns=["right forward"])
+        self.assertEqual(self.pressed, [])
+
+    def test_late_is_the_system_uis_own_word(self):
+        self.assertTrue(run.LATE.search("W: a move of a dial came 14987 ms late, and is for nothing, as are others"))
+        self.assertFalse(run.LATE.search("a move of a dial"))
+
+
 class External(unittest.TestCase):
     PAGE = (HERE / "fixtures" / "web-probe.html").read_text()
 
@@ -251,6 +295,9 @@ class Schema(unittest.TestCase):
     def test_the_new_missions_pass_and_broken_ones_do_not(self):
         self.assertEqual(self.wrong(), [])
         broken = {
+            "dial turn": lambda m: m["valit01"]["say"][1]["do"]["dial"]["turns"].append("middle press"),
+            "dial hold": lambda m: m["valit01"]["say"][1]["do"]["dial"].update(hold_ms=-1),
+            "dials without a step": lambda m: m["valit01"]["say"].__setitem__(slice(None), ["Show the navigation."]),
             "web_probe": lambda m: m["valit10"]["say"][0]["do"].update(web_probe="market"),
             "web": lambda m: m["valit10"]["expect"]["web"].update(mic="given"),
             "web_probe step": lambda m: m["valit10"]["say"][0].update(do={"mic": "off"}),

@@ -99,3 +99,18 @@
     sound: {plays: nothing}
   cleanup: {phone: {calls: none}, sound: {plays: nothing}}
   tags: [m6, m6:VAL-IT06, plugin:web-radio, plugin:phone]
+
+- id: m6-val-it01-detents-held-over-a-change-from-radio-to-navigation
+  why: 'VAL-IT01: right-dial moves made on the radio are held by the dials'' stand-in and arrive after the screen is on navigation: the System UI says they came late, navigation stays and the radio is not retuned. The binding ack half is not run, because the dials'' wire has no ack. Not run either: the zoom and input counts (no adapter reads them), and an old move younger than the System UI''s 300 ms. Needs an image whose stand-in has the hold.'
+  say:
+  - "Show the web radio."
+  - {do: {dial: {hold_ms: 15000, turns: [right forward, right forward, right press]}}, listen: 5}
+  - "Show the navigation."
+  - {do: {dial: {hold_ms: 0, turns: []}}, listen: 20}
+  setup: {sound: {plays: web-radio, station: radio-paradise}}
+  expect:
+    dials: {late: true}
+    screen: {shows: navigation}
+    sound: {station: radio-paradise}
+  cleanup: {sound: {plays: nothing}, screen: {shows: home}}
+  tags: [m6, m6:VAL-IT01, plugin:web-radio, plugin:navigation]

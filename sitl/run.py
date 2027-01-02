@@ -61,7 +61,7 @@ WORDS = {"open": True, "closed": False}
 # What the adapters of this runner read; any other expectation makes a mission "not run yet".
 KILLABLE = {"ivx-audiod", "nina-car-core", "nina-car", "ivx-system-ui", "web_radio", "navigation", "supervisor"}   # what a mission may crash
 JUDGED = {"running", "calls", "said", "unsaid", "awake", "vehicle", "screen.attends", "screen.shows", "screen.left", "market", "sound.plays",
-          "sound.station", "page", "phone", "player", "route", "web"}
+          "sound.station", "page", "phone", "player", "route", "web", "dials"}
 DEBUG_DROPIN = "/run/systemd/system/ivx-system-ui.service.d/sitl.conf"   # a test guest's only; gone at its next boot
 # A page opened as a hand does it, from Home with the left pane closed: drags of the tab row and taps, each (x, y) in
 # the middle pane; the layout says whether it came up.
@@ -81,6 +81,14 @@ PW = ("export PIPEWIRE_RUNTIME_DIR=/run/pipewire; [ -S /run/pipewire/pipewire-0-
 MIC_ID = ("pw-cli ls Node | awk '/^[[:space:]]*id /{id=$2} /node.name = \"sitl_mic\"$/{sub(\",\",\"\",id); print id; exit}'")
 SOUND_UNITS = {"pipewire": "pipewire.service", "wireplumber": "'wireplumber@*.service'"}   # the guest's are system units
 RING_FROM = re.compile(r"\+1-555-01[0-9]{2}")   # made-up numbers only
+
+
+# VAL-IT01: the dials' stand-in keeps each move for the milliseconds of this file (ivx-hmi dials/Hold.hh), once its unit
+# names the file (a /run drop-in, gone at the guest's next boot). The System UI says of a move that came too late.
+DIAL_HOLD = "/run/sitl-dials-hold"
+DIAL_UNIT = "ivx-dials-standin.service"
+DIAL_DROPIN = f"/run/systemd/system/{DIAL_UNIT}.d/sitl.conf"
+LATE = re.compile(r"a move of a dial came \d+ ms late")
 
 
 def mic_wav(kind, seconds=2, rate=16000):
@@ -247,6 +255,33 @@ class Stand:
                         raise
                     time.sleep(10)
 
+    def dial(self, hold_ms, turns):
+        """Each later move of the dials is sent HOLD_MS after it is made; then TURNS ("right forward", "left press")
+        made, by ivxemu's `demo dial` (the stand-in's keys)."""
+        if not getattr(self, "dial_ready", False):
+            d = DIAL_DROPIN.rsplit("/", 1)[0]
+            code, out = self.sh(f"systemctl cat {DIAL_UNIT} >/dev/null || exit 3\n"
+                                f"test -f {DIAL_DROPIN} && exit 0\nmkdir -p {d} && printf '[Service]\\n"
+                                f"Environment=IVX_DIALS_STANDIN_HOLD={DIAL_HOLD}\\n' > {DIAL_DROPIN} && "
+                                f"systemctl daemon-reload && systemctl restart {DIAL_UNIT} && sleep 3\n")
+            if code:
+                raise RuntimeError(f"dial: the stand-in's unit was not told of the hold ({code}) {out.strip()[-200:]}")
+            self.dial_ready = True
+        self.held = True
+        code, out = self.sh(f"echo {int(hold_ms)} > {DIAL_HOLD} && chmod 644 {DIAL_HOLD}\n")
+        if code:
+            raise RuntimeError(f"dial: the hold was not written {out.strip()[-200:]}")
+        for turn in turns:
+            r = subprocess.run([str(EMU / "demo"), "dial", *turn.split()], cwd=EMU, env=self.demo_env(), capture_output=True,
+                               text=True, timeout=60)
+            if r.returncode:
+                raise RuntimeError(f"dial {turn}: {r.stderr.strip()[-300:]}")
+
+    def dial_off(self):
+        """Moves go at once again."""
+        self.held = False
+        self.sh(f"rm -f {DIAL_HOLD}\n")
+
     def mic(self, kind):
         """The guest's test microphone (MIC_WAV's comment) carrying KIND (silence, tone) over and over, or off. Both units
         start again by themselves when PipeWire goes, as a device that stays plugged in."""
@@ -344,6 +379,8 @@ class Stand:
         def car_moves():
             if "call" in step["do"]:
                 self.phone_call(step["do"]["call"])
+            if "dial" in step["do"]:
+                self.dial(step["do"]["dial"]["hold_ms"], step["do"]["dial"]["turns"])
             if "mic" in step["do"]:
                 self.mic(step["do"]["mic"])
             if "restart" in step["do"]:
@@ -1455,6 +1492,8 @@ def run_once(stand, m, args, out_dir):
         if times is not None and len(fit) != times or "dialled" in ph and not fit:
             faults.append(f"phone: wanted {ph.get('dialled', 'any number')} dialled {times} time(s); the stand-in was asked "
                           f"{dialled or 'nothing'}")
+    if expect.get("dials", {}).get("late") and not any(LATE.search(l) for l in ui):
+        faults.append("dials: late wanted; System UI's log has no move of a dial that came late (was it held at all?)")
     if "web" in expect:
         faults += judge_web(expect["web"], stand.probe)
     if "running" in expect:
@@ -1501,6 +1540,8 @@ def run_once(stand, m, args, out_dir):
         stand.drive_stop()   # a drive still playing would move the car under the next mission
     if getattr(stand, "mic_on", False):
         stand.mic("off")
+    if getattr(stand, "held", False):
+        stand.dial_off()
     leave_car(stand, m)
     for part, values in (m.get("cleanup") or {}).items():
         if part == "screen" and args.run_dir:
@@ -1642,6 +1683,11 @@ def main():
                         stand.mic("off")
                     except (RuntimeError, OSError, subprocess.SubprocessError) as still:
                         faults.append(f"mic off: {still}")
+                if getattr(stand, "held", False):
+                    try:
+                        stand.dial_off()
+                    except (RuntimeError, OSError, subprocess.SubprocessError) as still:
+                        faults.append(f"dial off: {still}")
             try:
                 stand.net_back()
             except (RuntimeError, OSError, subprocess.SubprocessError) as e:

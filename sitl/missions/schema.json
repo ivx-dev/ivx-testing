@@ -376,6 +376,29 @@
          ],
          "description": "nolink: the made-up source reaches no unit (its file's `nolink`): the plugin hears nothing; heard: it answers again, with `faults`"
         },
+        "dial": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "hold_ms",
+          "turns"
+         ],
+         "properties": {
+          "hold_ms": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 60000
+          },
+          "turns": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "pattern": "^(left|right) (back|forward|press)$"
+           }
+          }
+         },
+         "description": "the dials' stand-in sends each move from now on hold_ms after it is made; then these moves are made (demo dial)"
+        },
         "mic": {
          "enum": [
           "silence",
@@ -691,6 +714,19 @@
        "description": "what audiod told the stand's player (run.py player_hold): Revoked with this reason (UserIntent: EndMedia, her sound_stop), or none: it holds the focus still"
       }
      }
+    },
+    "dials": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "late"
+     ],
+     "properties": {
+      "late": {
+       "const": true
+      }
+     },
+     "description": "System UI said that a move of a dial came too late"
     },
     "web": {
      "type": "object",

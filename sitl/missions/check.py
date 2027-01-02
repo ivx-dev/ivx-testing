@@ -168,6 +168,8 @@ def faults(m, declared):
             yield f"never {not_['tool']!r}: no regular expression: {e}"
             return
     steps = [s["do"] for s in m["say"] if isinstance(s, dict) and "do" in s]
+    if "dials" in expect and not any("dial" in d for d in steps):
+        yield "dials: expect.dials wants a dial step"
     if ("web" in expect) != any("web_probe" in d for d in steps):
         yield "web: expect.web and a web_probe step come together"
     if any({"ring", "hang_up", "phone_link"} & set(d) for d in steps) and not m.get("setup", {}).get("phone", {}).get("connected"):
