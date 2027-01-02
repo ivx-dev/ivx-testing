@@ -60,7 +60,7 @@ JUDGED = {"running", "calls", "said", "unsaid", "awake", "vehicle", "screen.atte
 DEBUG_DROPIN = "/run/systemd/system/ivx-system-ui.service.d/sitl.conf"   # a test guest's only; gone at its next boot
 # A page opened as a hand does it, from Home with the left pane closed: drags of the tab row and taps, each (x, y) in
 # the middle pane; the layout says whether it came up.
-PAGE_WAY = {"timers": [("drag", 800, 30, 150, 30), ("drag", 800, 30, 150, 30), ("tap", 240, 30), ("tap", 835, 30)]}   # the row at its end twice
+PAGE_WAY = {"timers": [("drag", 800, 30, 150, 30), ("drag", 800, 30, 150, 30), ("tap", 240, 30), ("tap", 715, 30)]}   # the row at its end twice; Timers before Routines (2 Jan)
 SET_UP = {"vehicle", "screen", "faults", "phone", "route"}
 SCREEN_SET = {("shows", "home"), ("left", "none")}    # what a setup's hand does on the screen so far
 SOUND_SET = {("plays", "nothing"), ("plays", "web-radio"), ("plays", "videos")}   # and any station: asked of her, as a person would
