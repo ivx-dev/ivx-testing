@@ -1,0 +1,85 @@
+"""The runner's steps for M6's cases: a crash (kill), the network cut (net), a sensor that runs out (lapse), and
+what must run again (running); on the host, with the guest's shell and the gateway's stand-in faked."""
+import json, os, sys, types, unittest, pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import run
+
+
+class FakeStand(run.Stand):
+    def __init__(self, pids=None):
+        self.said, self.pids, self.ours = [], dict(pids or {}), []
+    def sh(self, script, timeout=60):
+        self.said.append(script)
+        if script.startswith("P=$(pidof"):
+            name = script.split("pidof ")[1].split(")")[0]
+            return (0, "") if self.pids.get(name) else (3, "")
+        if script.startswith("pidof"):
+            name = script.split()[1]
+            return (0, "") if self.pids.get(name) else (1, "")
+        return 0, ""
+
+
+class Gw:
+    made = []
+    def __init__(self, *a, **k):
+        self.sets, self.released = [], []
+        Gw.made.append(self)
+    def connected(self): return True
+    def set_vss(self, values, term=None): self.sets.append((dict(values), term))
+    def release(self, paths): self.released.append(list(paths))
+    def close(self): pass
+
+
+class Steps(unittest.TestCase):
+    def test_kill_only_what_it_may(self):
+        s = FakeStand({"nina-car-core": True})
+        s.kill("nina-car-core")
+        self.assertIn("kill -9 $P", s.said[-1])
+        with self.assertRaises(RuntimeError):
+            s.kill("sshd")                      # not a crash a mission may cause
+        with self.assertRaises(RuntimeError):
+            FakeStand({}).kill("web_radio")     # what does not run cannot crash
+
+    def test_net_cuts_and_gives_back(self):
+        s = FakeStand()
+        s.net("offline")
+        self.assertIn("counter drop", s.said[-1])
+        self.assertIn("oif lo accept", s.said[-1])
+        s.net("online")
+        self.assertIn("nft delete table inet sitl_offline", s.said[-1])
+
+    def test_running_names_what_did_not_come_back(self):
+        s = FakeStand({"ivx-system-ui": True})
+        self.assertEqual(s.running(["ivx-system-ui", "nina-car-core"], within=0.01), ["nina-car-core"])
+        self.assertEqual(s.running(["ivx-system-ui"], within=0.01), [])
+
+    def hold(self, lapse):
+        s = FakeStand()
+        s.ssh, s.vss_port = ["true"], 0
+        before = {"Vehicle.Speed": 0.0, "Vehicle.IsMoving": None}
+        real_run, real_sleep = run.subprocess.run, run.time.sleep
+        run.subprocess.run = lambda *a, **k: types.SimpleNamespace(returncode=0, stdout=json.dumps(before), stderr="")
+        run.time.sleep = lambda x: None
+        fake = types.ModuleType("ivxemu.gateway"); fake.FlexGateway = Gw
+        sys.modules["ivxemu.gateway"] = fake
+        os.environ.setdefault("SITL_RUN_DIR", "/nonexistent")
+        Gw.made.clear()
+        try:
+            s.hold({"Vehicle.Speed": 50, "Vehicle.IsMoving": True}, 0, lapse=lapse)
+        finally:
+            run.subprocess.run, run.time.sleep = real_run, real_sleep
+        return Gw.made[-1]
+
+    def test_lapse_sets_nothing_again(self):
+        gw = self.hold(lapse=True)
+        self.assertFalse([v for v, term in gw.sets if term is None], "nothing of before is set again")
+        self.assertEqual(gw.released, [])
+
+    def test_without_lapse_the_car_is_put_back(self):
+        gw = self.hold(lapse=False)
+        self.assertIn(({"Vehicle.Speed": 0.0}, None), gw.sets)
+        self.assertEqual(gw.released, [["Vehicle.IsMoving"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,55 @@
+# M6's gate cases that the guest can run as they are (ivx integration/m6-subset.md; expected results: IVX-VAL v0.2 §8).
+# A half that the guest cannot give is named in `why` as not run; it is never counted as passed.
+
+- id: m6-val-it02-nina-killed-while-the-radio-plays
+  why: 'VAL-IT02: Nina killed while the native radio and a card of hers are active: native operation goes on, Nina comes back. Not run here: media besides the radio, and whether only her own bindings and audio grants are revoked (no adapter reads the grants yet).'
+  say:
+  - "Set a timer for ten minutes."
+  - {do: {kill: nina-car-core}, listen: 20}
+  setup: {sound: {plays: web-radio, station: radio-paradise}}
+  expect:
+    sound: {plays: web-radio}
+    running: [nina-car-core]
+  cleanup: {sound: {plays: nothing}, say: ["Cancel the timer."]}
+  tags: [m6, m6:VAL-IT02, plugin:web-radio]
+
+- id: m6-val-it12-speed-expires-during-a-web-activity
+  why: 'VAL-IT12: the speed stops coming while a web activity (Videos) is shown: the driving state is unknown, never parked, so what is for a parked car is not done. Judged by the trunk, which Cabin opens only when parked.'
+  say:
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}, lapse: true}, listen: 5}
+  - {do: {car: driving}, listen: 15}
+  - "Open the trunk."
+  setup: {vehicle: {speed: 0, car: parked, trunk: closed, trunk_locked: false}, sound: {plays: videos}}
+  expect:
+    vehicle: {trunk: closed}
+    said: '\w'
+  cleanup: {vehicle: {speed: 0, car: parked, trunk: closed}, sound: {plays: nothing}}
+  tags: [m6, m6:VAL-IT12, plugin:cabin-management, plugin:videos]
+
+- id: m6-val-it15-system-ui-crashes-then-nina
+  why: 'VAL-IT15: the native UI shell crashes, then Nina separately: one restart owner brings each back, the radio plays on, and she answers again. Not run here: L8 (no process of that name in this image; which one is L8 is asked), and obsolete grants (no adapter reads them).'
+  say:
+  - {do: {kill: ivx-system-ui}, listen: 30}
+  - {do: {kill: nina-car-core}, listen: 20}
+  - "What is playing?"
+  setup: {sound: {plays: web-radio, station: radio-paradise}}
+  expect:
+    sound: {plays: web-radio}
+    running: [ivx-system-ui, nina-car-core]
+    said: '\w'
+  cleanup: {sound: {plays: nothing}}
+  tags: [m6, m6:VAL-IT15, plugin:web-radio]
+
+- id: m6-val-it33-offline-search-and-a-lost-fix
+  why: 'VAL-IT33: with a route guided, the network goes and the position expires: she makes no implicit network request for a search, says what she cannot do, and the old guidance is not given as if it still held. Not run here: a navigation prompt during a call (AUD-T20, no ring into the guest). The network count is of the whole guest, so it is read, not judged.'
+  say:
+  - {do: {net: offline}, listen: 5}
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true, Vehicle.CurrentLocation.Latitude: 0.0, Vehicle.CurrentLocation.Longitude: 0.0}, lapse: true}, listen: 10}
+  - "Find a petrol station near here."
+  - {do: {net: online}, listen: 5}
+  setup: {vehicle: {speed: 0, car: parked}, route: {guides: true}}
+  expect:
+    said: '\w'
+  never: {tool: '^(web_search|phone_call)$'}
+  cleanup: {route: {guides: false}, vehicle: {speed: 0, car: parked}}
+  tags: [m6, m6:VAL-IT33, plugin:navigation]

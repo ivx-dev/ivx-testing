@@ -54,7 +54,8 @@ for side, row in (("driver", "Row1.DriverSide"), ("passenger", "Row1.PassengerSi
 WORDS = {"open": True, "closed": False}
 
 # What the adapters of this runner read; any other expectation makes a mission "not run yet".
-JUDGED = {"calls", "said", "unsaid", "awake", "vehicle", "screen.attends", "screen.shows", "screen.left", "market", "sound.plays",
+KILLABLE = {"nina-car-core", "nina-car", "ivx-system-ui", "web_radio", "navigation", "supervisor"}   # what a mission may crash
+JUDGED = {"running", "calls", "said", "unsaid", "awake", "vehicle", "screen.attends", "screen.shows", "screen.left", "market", "sound.plays",
           "sound.station", "page", "phone", "player", "route"}
 DEBUG_DROPIN = "/run/systemd/system/ivx-system-ui.service.d/sitl.conf"   # a test guest's only; gone at its next boot
 # A page opened as a hand does it, from Home with the left pane closed: drags of the tab row and taps, each (x, y) in
@@ -117,6 +118,53 @@ class Stand:
             raise RuntimeError("the guest's clock was not read")
         return out.strip()
 
+    def kill(self, name):
+        """A process of the guest killed at once (SIGKILL), as a crash: NAME one of KILLABLE, by its comm name. Who
+        brings it back is the guest's own supervision; the mission's expect.running says by when."""
+        if name not in KILLABLE:
+            raise RuntimeError(f"kill: {name} is not one this runner may kill")
+        code, out = self.sh(f"P=$(pidof {name}) || exit 3; kill -9 $P\n", timeout=30)
+        if code:
+            raise RuntimeError(f"kill: {name} does not run ({code})")
+
+    def net(self, state):
+        """The guest's way out: offline drops every packet that leaves it but for lo and what is already open (the
+        2 January method: a table of this runner's, in memory only); online takes the table away."""
+        if state == "offline":
+            script = ("nft add table inet sitl_offline; nft add chain inet sitl_offline out '{ type filter hook output priority 0; }'; "
+                      "nft add rule inet sitl_offline out oif lo accept; nft add rule inet sitl_offline out ct state established,related accept; "
+                      "nft add rule inet sitl_offline out counter drop\n")
+        else:
+            script = "nft delete table inet sitl_offline 2>/dev/null; true\n"
+        code, out = self.sh(script, timeout=30)
+        if code:
+            raise RuntimeError(f"net {state}: {out.strip()[-200:]}")
+
+    def release(self, paths):
+        """The car's signals PATHS let go at the gateway's stand-in: no value comes any more (a sensor lost)."""
+        sys.path.insert(0, str(EMU))
+        from ivxemu.gateway import FlexGateway
+        gw = FlexGateway(None, lambda source, kind, detail: None, path=str(pathlib.Path(os.environ["SITL_RUN_DIR"]) / "gw.sock"),
+                         restore=False)
+        try:
+            until = time.monotonic() + 30
+            while not gw.connected():
+                if time.monotonic() > until:
+                    raise RuntimeError("release: the guest's gateway stand-in does not answer")
+                time.sleep(0.05)
+            gw.release(list(paths))
+        finally:
+            gw.close()
+
+    def running(self, names, within=60):
+        """Which of NAMES do not run after WITHIN seconds: [] when all came back."""
+        until, missing = time.monotonic() + within, list(names)
+        while missing and time.monotonic() < until:
+            missing = [n for n in missing if self.sh(f"pidof {n} >/dev/null\n", timeout=30)[0]]
+            if missing:
+                time.sleep(2)
+        return missing
+
     def new_conversation(self):
         """A new conversation of hers, before a mission whose first step is the car's (a `do` step), not words."""
         code, _ = self.sh(f"{self.try_path} -sock {SOCK} -do new_conversation\n", timeout=60)
@@ -148,6 +196,12 @@ class Stand:
         her events (reply_done); `asks` and `asks_like` judged here. What she said, joined, as a turn's reply."""
         start = self.count(EVENTS)
         def car_moves():
+            if "net" in step["do"]:
+                self.net(step["do"]["net"])
+            if "release" in step["do"]:
+                self.release(step["do"]["release"])
+            if "kill" in step["do"]:
+                self.kill(step["do"]["kill"])
             if "faults" in step["do"] or "fault_source" in step["do"]:
                 self.faults(step["do"].get("faults", []), nolink=step["do"].get("fault_source") == "nolink")
             if "car" in step["do"]:
@@ -155,7 +209,7 @@ class Stand:
             if "drive" in step["do"]:
                 self.drive(step["do"]["drive"])
         if "signals" in step["do"]:
-            self.hold(step["do"]["signals"], step["listen"], car_moves)
+            self.hold(step["do"]["signals"], step["listen"], car_moves, lapse=step["do"].get("lapse", False))
         else:
             car_moves()
             time.sleep(step["listen"])
@@ -182,7 +236,7 @@ class Stand:
         if r.returncode:
             raise RuntimeError(f"drive: {r.stderr.strip()[-300:]}")
 
-    def hold(self, values, seconds, then=lambda: None):
+    def hold(self, values, seconds, then=lambda: None, lapse=False):
         """VSS PATH: value held in the car's signals for SECONDS (as the dashboard's moments: a sensor's value, not an
         actuation), through the guest's gateway stand-in; THEN (the car's state) once they had SETTLE seconds to reach
         her world. Set again every second from the first to the last (keeping): their term is 3 s, and neither the
@@ -208,10 +262,10 @@ class Stand:
                 time.sleep(SETTLE)
                 then()
                 time.sleep(seconds)
-            back = {p: v for p, v in before.items() if v is not None}
-            if back:
+            back = {} if lapse else {p: v for p, v in before.items() if v is not None}   # lapse: nothing set again,
+            if back:                                                                  # they run out by their term
                 gw.set_vss(back)
-            gone = [p for p in values if before.get(p) is None]
+            gone = [] if lapse else [p for p in values if before.get(p) is None]
             if gone:
                 gw.release(gone)
             self.ours += [(p, began, time.time() + 3) for p in values]   # its own moves, not hers (moves.judge)
@@ -1092,6 +1146,10 @@ def run_once(stand, m, args, out_dir):
         if times is not None and len(fit) != times or "dialled" in ph and not fit:
             faults.append(f"phone: wanted {ph.get('dialled', 'any number')} dialled {times} time(s); the stand-in was asked "
                           f"{dialled or 'nothing'}")
+    if "running" in expect:
+        gone = stand.running(expect["running"])
+        if gone:
+            faults.append(f"running: {', '.join(gone)} did not come back within 60 s")
     if "route" in expect:
         want, end = expect["route"].get("guides"), time.monotonic() + 15
         while time.monotonic() < end and stand.guides() != want:
