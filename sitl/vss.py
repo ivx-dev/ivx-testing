@@ -143,11 +143,25 @@ def main():
     if a.host != "127.0.0.1":
         raise SystemExit("vss: actuate only on a test guest's own broker (127.0.0.1)")
     s, md = stub(ssh, a.port, "ivx-cabin-set.token")
-    for item in a.items:
+    done, failed = actuate(s, md, a.items)
+    print(json.dumps({"actuated": done, "refused": failed}))
+    for p, code in failed.items():
+        print(f"vss: actuate {p}: {code}", file=sys.stderr)
+    return 1 if failed else 0
+
+
+def actuate(s, md, items):
+    """PATH=VALUE each, one at a time: ([paths actuated], {path: the status code}) -- the code alone, never the broker's
+    words (its address). Before 2 Jan 2027 a refusal ended it with a grpc traceback, and a mission said only its tail."""
+    done, failed = [], {}
+    for item in items:
         p, _, v = item.partition("=")
-        s.Actuate(val_pb2.ActuateRequest(signal_id=types_pb2.SignalID(path=p), value=typed(s, md, p, v)), metadata=md, timeout=10)
-    print(json.dumps({"actuated": [i.partition("=")[0] for i in a.items]}))
-    return 0
+        try:
+            s.Actuate(val_pb2.ActuateRequest(signal_id=types_pb2.SignalID(path=p), value=typed(s, md, p, v)), metadata=md, timeout=10)
+            done.append(p)
+        except grpc.RpcError as e:
+            failed[p] = e.code().name if hasattr(e, "code") else type(e).__name__
+    return done, failed
 
 
 if __name__ == "__main__":

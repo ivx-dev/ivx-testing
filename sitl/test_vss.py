@@ -23,6 +23,26 @@ def test_rows_from_a_subscription_message():
                                         (7.0, "Vehicle.Speed", 12.5)]
 
 
+class _Refused(vss.grpc.RpcError):
+    def code(self):
+        return vss.grpc.StatusCode.UNAVAILABLE
+
+
+class _Broker:
+    """Actuates the doors and refuses the trunk's lock, as a broker with no provider for it would."""
+    def Actuate(self, request, metadata, timeout):
+        if request.signal_id.path.endswith("IsLocked"):
+            raise _Refused()
+
+
+def test_a_refused_actuation_is_named_by_its_code_and_the_rest_goes_on():
+    vss.typed = lambda s, md, p, v: types_pb2.Value(bool=v == "true")
+    done, failed = vss.actuate(_Broker(), (), ["Vehicle.Body.Trunk.Rear.IsLocked=false", "Vehicle.Body.Trunk.Rear.IsOpen=false"])
+    assert done == ["Vehicle.Body.Trunk.Rear.IsOpen"]
+    assert failed == {"Vehicle.Body.Trunk.Rear.IsLocked": "UNAVAILABLE"}
+
+
 if __name__ == "__main__":
     test_rows_from_a_subscription_message()
-    print("1 passed")
+    test_a_refused_actuation_is_named_by_its_code_and_the_rest_goes_on()
+    print("2 passed")
