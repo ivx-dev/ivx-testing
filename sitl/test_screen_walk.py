@@ -56,3 +56,25 @@ TABS = [("navigation", 130, 110), ("web-radio", 250, 100), ("weather", 360, 120)
 
 def test_every_tab_of_a_long_bar_is_reached(monkeypatch):
     assert sorted(walked(TABS, monkeypatch)) == sorted(t[0] for t in TABS)
+
+
+class PhonelessStand:
+    """A stand that was never given a phone: as run.Stand, phone_connected needs phone_up first."""
+    def __init__(self):
+        self.calls = []
+
+    def phone_up(self, standins, folder):
+        self.calls.append("up")
+        self.phone_bus = "unix:path=/nonexistent"
+
+    def phone_connected(self):
+        self.phone_bus          # AttributeError without phone_up, as on 2 Jan
+        self.calls.append("connected")
+
+
+def test_the_phone_is_brought_up_before_it_is_linked_and_not_tried_without_its_stand_ins():
+    s = PhonelessStand()
+    assert screen_walk.link_phone(s, "", pathlib.Path("/nonexistent")).startswith("not linked")
+    assert s.calls == []
+    assert screen_walk.link_phone(s, "/nonexistent/standins", pathlib.Path("/nonexistent")) == "the stand's phone linked first"
+    assert s.calls == ["up", "connected"]

@@ -11,8 +11,10 @@ Its control comes first: a tap where no tab stands (the clock) must leave Home w
 names an application, the walk reads what is not there, and it ends with 2. One page, DIR/walk.md, names the build.
 """
 import argparse
+import os
 import pathlib
 import re
+import subprocess
 import sys
 import time
 
@@ -37,6 +39,20 @@ def views(stand):
 def standing(stand):
     l = stand.layout()
     return {p: (l.get(p) or {}).get("app") for p in ("left", "middle")}
+
+
+def link_phone(stand, standins, folder):
+    """The stand's phone up and linked, as run.py does for a phone mission; what came of it, in words. Without the
+    stand-ins' folder (SITL_PHONE_STANDINS) it is not tried: before 2 Jan 2027 the walk asked for a link with no phone up
+    and ended on it."""
+    if not standins:
+        return "not linked: no SITL_PHONE_STANDINS, so phone and android-auto cannot be reached"
+    try:
+        stand.phone_up(standins, folder)
+        stand.phone_connected()
+        return "the stand's phone linked first"
+    except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        return f"the stand's phone could not be linked ({str(e)[-120:]})"
 
 
 def walk(stand, qmp, out, drags=4):
@@ -79,13 +95,8 @@ def main(argv=None):
         print("System UI loaded no view: the stand is not there", file=sys.stderr)
         return 2
     t0 = time.monotonic()
-    linked = ""
-    if {"phone", "android-auto"} & set(wanted):   # their tabs stand only while a phone is linked
-        try:
-            stand.phone_connected()
-            linked = "the stand's phone linked first"
-        except (RuntimeError, OSError) as e:
-            linked = f"the stand's phone could not be linked ({str(e)[-120:]})"
+    linked = link_phone(stand, os.environ.get("SITL_PHONE_STANDINS", ""), pathlib.Path(args.run_dir) / "phone") \
+        if {"phone", "android-auto"} & set(wanted) else ""   # their tabs stand only while a phone is linked
     stand.set_screen(HOME, args.run_dir)
     tap.tap(str(qmp), NO_TAB_X, BAR_Y)
     time.sleep(2)
