@@ -595,7 +595,10 @@ class Stand:
         g = want.get("guides")
         if g is None or self.guides() == g:
             return []
-        # a kind of place, never a name (revisor, 2 Jan: no place, route or destination in a test)
+        # a kind of place, never a name (revisor, 2 Jan: no place, route or destination in a test); from the made-up place
+        # when the run folder has one, never from where the emulator's car last stood
+        if g and (pathlib.Path(os.environ.get("SITL_RUN_DIR", "/nonexistent")) / MADE_UP).exists():
+            self.hold(made_up_place(), 5)
         lines, failed = self.say("Take me to the train station." if g else "Stop the navigation.", new=True, wait=90)
         end = time.monotonic() + 30
         while time.monotonic() < end and self.guides() != g:

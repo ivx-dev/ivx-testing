@@ -110,3 +110,19 @@ def test_the_made_up_place_comes_from_the_run_folder_and_nowhere_else():
             assert "no made-up place" in str(e) and d not in str(e)
         pathlib.Path(d, run.MADE_UP).write_text(json.dumps({"latitude": 1.25, "longitude": -2.5}))
         assert run.made_up_place(d) == {"Vehicle.CurrentLocation.Latitude": 1.25, "Vehicle.CurrentLocation.Longitude": -2.5}
+
+
+def test_a_route_starts_at_the_made_up_place_when_the_run_folder_has_one(monkeypatch):
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        monkeypatch.setenv("SITL_RUN_DIR", d)
+        st = object.__new__(run.Stand)
+        done, now = [], {"guides": False}
+        st.hold = lambda values, seconds, *a, **k: done.append(("hold", sorted(values)))
+        st.say = lambda line, new, wait=0: (done.append(("say",)), now.update(guides=True), ([], None))[-1]
+        st.guides = lambda: now["guides"]
+        assert st.set_route({"guides": True}) == [] and done == [("say",)]        # no place file: asked from where it is
+        pathlib.Path(d, run.MADE_UP).write_text(json.dumps({"latitude": 1.0, "longitude": 2.0}))
+        done.clear(); now["guides"] = False
+        assert st.set_route({"guides": True}) == []
+        assert done[0] == ("hold", ["Vehicle.CurrentLocation.Latitude", "Vehicle.CurrentLocation.Longitude"]) and done[1] == ("say",)
