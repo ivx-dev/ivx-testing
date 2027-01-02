@@ -105,7 +105,10 @@ One file for each plugin (`sitl/missions/PLUGIN.yaml`), after nina-testing's `te
 
 - **Sunny day first**: for each tool of each plugin the plainest sentence a driver would say, one or two each. Then for
   each plugin one CONTROL: words that must not call it ("I had a long day at work" searches nothing).
-- Everything is in English, invented people and addresses, nothing kept behind.
+- Everything is in English, invented people and addresses, nothing kept behind. An invented person has an ordinary
+  name (Ada Brandt, Tom Keller), never Example, Test, Sample, Demo or Foo in a sentence she hears: the local model takes
+  those for placeholders ('Call Ada Example.' 0 of 6 right, 'Call Ada Brandt.' 4 of 6; revisor's bench, 2 Jan 2027).
+  Numbers stay `+1-555-01xx`.
 - A red is run again: red when 2 of 3 are red. 1 of 3 is "unsteady", listed apart. The local model is not Gemini: what
   fails only by its choice of tool is first looked at by hand before anybody changes anything.
 
