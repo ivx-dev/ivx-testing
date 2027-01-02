@@ -24,6 +24,12 @@ class Eyes(unittest.TestCase):
     def setUpClass(cls):
         cls.diag, cls.cabin = read("diagnostics-page.png"), read("cabin-page.png")
 
+    def test_a_phrase_with_no_word_stands_nowhere(self):
+        ws = [("6", 10, 10, 8, 12), ("Radio", 30, 10, 40, 12)]
+        self.assertIsNone(hand.find(ws, "·"))                         # was: max() of nothing
+        self.assertIsNone(hand.find(ws, ""))
+        self.assertIsNotNone(hand.find(ws, "Radio"))                  # CONTROL: a word is found
+
     def test_a_sentence_is_read_in_its_order(self):
         self.assertTrue(hand.has(self.diag, "The car has reported no fault"))
         self.assertTrue(hand.has(self.diag, "Stand-in: these faults are made up"))

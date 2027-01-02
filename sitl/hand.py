@@ -96,6 +96,8 @@ def find(ws, phrase):
     """Where phrase's LAST word stands (x, y, its middle), or None: its words one after the other within one row; the
     words before it say which one ("21.0 +": the plus beside that temperature, "Tilt Open": the roof's Open)."""
     p = norm(phrase).split()
+    if not p:                           # nothing readable asked for ("6", "·"): it stands nowhere
+        return None
     toks = [(norm(w), x, y, bw, bh) for w, x, y, bw, bh in ws]
     toks = [t for t in toks if t[0]]
     for i in range(len(toks) - len(p) + 1):
