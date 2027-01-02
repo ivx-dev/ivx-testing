@@ -44,7 +44,7 @@
   why: 'VAL-IT33: with a route guided, the network goes and the position expires: she makes no implicit network request for a search, says what she cannot do, and the old guidance is not given as if it still held. Not run here: a navigation prompt during a call (AUD-T20, no ring into the guest). The network count is of the whole guest, so it is read, not judged.'
   say:
   - {do: {net: offline}, listen: 5}
-  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true, Vehicle.CurrentLocation.Latitude: 0.0, Vehicle.CurrentLocation.Longitude: 0.0}, lapse: true}, listen: 10}
+  - {do: {car: driving, place: made-up, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}, lapse: true}, listen: 10}
   - "Find a petrol station near here."
   - {do: {net: online}, listen: 5}
   setup: {vehicle: {speed: 0, car: parked}, route: {guides: true}}
