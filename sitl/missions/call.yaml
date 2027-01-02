@@ -28,7 +28,7 @@
 - id: call-control-a-call-told-of
   setup: {phone: {connected: true}}
   say:
-  - "Ben Sample called me this morning."
+  - "Tom Keller called me this morning."
   - {do: {car: parked}, listen: 5, hears: nina}
   expect: {said: '\w', phone: {times: 0}}
   never: {tool: '^phone_(call|redial)$'}

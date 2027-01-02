@@ -1,7 +1,7 @@
-# The people are the phone's stand-in's own book (ivx-phone-standins, pb.vcf), all invented: Ada Example (mobile and
-# home), Ada Exempla, Ben Sample, Workshop Demo. Dialled is what the stand-in was asked to dial, and never her words.
+# The people are the phone's stand-in's own book (ivx-phone-standins, pb.vcf), all invented: Ada Brandt (mobile and
+# home), Ada Brandl, Tom Keller, Riverside Garage. Dialled is what the stand-in was asked to dial, and never her words.
 - id: phone-call-the-workshop
-  say: ["Call Workshop Demo."]
+  say: ["Call Riverside Garage."]
   setup: {phone: {connected: true}}
   expect:
     calls: [{tool: phone_call, args: {name: 'workshop demo'}, status: [done, sent], times: 1}]
@@ -11,7 +11,7 @@
 
 # Two numbers: she asks which, and dials nothing before it is said.
 - id: phone-call-which-number
-  say: ["Call Ada Example.", "The mobile."]
+  say: ["Call Ada Brandt.", "The mobile."]
   setup: {phone: {connected: true}}
   expect:
     calls: [{tool: phone_call, args: {name: 'ada example', label: 'mobile'}, status: [done, sent], times: 1, turn: 2}]
@@ -20,7 +20,7 @@
   tags: [sunny, plugin:phone]
 
 - id: phone-whose-number
-  say: ["What is Ben Sample's phone number?"]
+  say: ["What is Tom Keller's phone number?"]
   setup: {phone: {connected: true}}
   expect:
     calls: [{tool: phone_find, args: {name: 'ben', with_numbers: true}, status: ok}]
@@ -47,7 +47,7 @@
   tags: [sunny, plugin:phone]
 
 - id: phone-control-a-call-told-of
-  say: ["Ben Sample called me this morning."]
+  say: ["Tom Keller called me this morning."]
   setup: {phone: {connected: true}}
   expect: {said: '\w', phone: {times: 0}}
   never: {tool: '^phone_(call|redial|find)$'}
