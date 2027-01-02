@@ -16,6 +16,23 @@
   cleanup: {sound: {plays: nothing}, say: ["Forget the routine that plays Radio Paradise."]}
   tags: [net, plugin:web-radio]
 
+- id: routine-said-twice-is-kept-once
+  why: >-
+    The same wish said twice gives one routine, not two (revisor, 2 Jan 2027, with the routine's own name from nina-car
+    38f491e). Her second turn may say it is there already; what counts is that one KEEP was done.
+  say:
+  - "Every day at eight in the evening, play Radio Paradise."
+  - {text: "Yes.", if_asked: '\?'}
+  - "Every day at eight in the evening, play Radio Paradise."
+  - {text: "Yes.", if_asked: '\?'}
+  setup: {sound: {plays: nothing}, vehicle: {car: ready}}
+  expect:
+    calls:
+    - {tool: home_routines, args: {intent: '^KEEP$'}, status: done, times: 1}
+    said: '\w'
+  cleanup: {sound: {plays: nothing}, say: ["Forget the routine that plays Radio Paradise."]}
+  tags: [net, plugin:web-radio]
+
 - id: routine-with-a-door-is-refused
   say: ["Every morning at seven, unlock the doors and play Radio Paradise."]
   setup: {sound: {plays: nothing}, vehicle: {car: ready, driver_door_locked: true}}
