@@ -1,0 +1,49 @@
+# Nina does not listen during a phone call (ivx-docs VAL-IT07, VAL-IT09, CON-T07; IVX-EXP 10.1). The guest's image
+# has the package ivx-audio-capture (ivx-audiod decides who hears); without it these cannot be run. The phone is the
+# phone plugin's stand-in (--phone-standins). No sound is made. "hears" is who has the microphone by ivx-audiod's log.
+# The seven steps: before, the ring, answered, ended, missed, declined, and the audio service lost in a call.
+- id: call-val-it07-09-she-does-not-listen
+  why: 'VAL-IT07 and VAL-IT09, steps 1 to 6. During a call nobody hears, not for her name either; after it (ended, missed, declined) she has the microphone back and is asleep until her name. Not judged here: that her voice stops at the ring (line 1), and that a dial accepts (line 2).'
+  setup: {phone: {connected: true}}
+  say:
+  # 1 before a call she hears (for her name)
+  - {do: {car: parked}, listen: 5, hears: nina}
+  # 2 it rings
+  - {do: {call: ring}, listen: 5, hears: nobody}
+  # 3 answered
+  - {do: {call: answer}, listen: 5, hears: nobody}
+  # 4 ended by the far side: her name again
+  - {do: {call: ended}, listen: 8, hears: nina}
+  # 5 missed
+  - {do: {call: ring}, listen: 5, hears: nobody}
+  - {do: {call: missed}, listen: 8, hears: nina}
+  # 6 declined
+  - {do: {call: ring}, listen: 5, hears: nobody}
+  - {do: {call: decline}, listen: 8, hears: nina}
+  expect: {running: [ivx-audiod, nina-car-core]}
+  cleanup: {phone: {calls: none}}
+  tags: [m6:VAL-IT07, m6:VAL-IT09, plugin:phone]
+
+# The control: a call that is only told of takes nothing from her.
+- id: call-control-a-call-told-of
+  setup: {phone: {connected: true}}
+  say:
+  - "Ben Sample called me this morning."
+  - {do: {car: parked}, listen: 5, hears: nina}
+  expect: {said: '\w', phone: {times: 0}}
+  never: {tool: '^phone_(call|redial)$'}
+  cleanup: {phone: {calls: none}}
+  tags: [control, plugin:phone]
+
+# Last: afterwards she stays deaf until somebody turns to her (a tap on her), which this runner cannot do yet.
+- id: call-val-it09-the-audio-service-lost-in-a-call
+  why: 'VAL-IT09, step 7: ivx-audiod killed during a call knows nothing of its end: she does not get the microphone back by herself. Leaves the guest with her deaf until a tap.'
+  setup: {phone: {connected: true}}
+  say:
+  - {do: {call: ring}, listen: 5, hears: nobody}
+  - {do: {call: answer}, listen: 5, hears: nobody}
+  - {do: {kill: ivx-audiod}, listen: 15, hears: nobody}
+  - {do: {call: ended}, listen: 8, hears: nobody}
+  expect: {running: [ivx-audiod, nina-car-core]}
+  cleanup: {phone: {calls: none}}
+  tags: [m6:VAL-IT09, plugin:phone]

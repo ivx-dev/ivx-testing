@@ -372,7 +372,8 @@
           "ivx-system-ui",
           "web_radio",
           "navigation",
-          "supervisor"
+          "supervisor",
+          "ivx-audiod"
          ],
          "description": "a process of the guest killed at once (SIGKILL), as a crash"
         },
@@ -402,6 +403,10 @@
          "type": "boolean",
          "description": "signals: after listen nothing is set again, so they expire by their 3 s term (a sensor gone stale)"
         },
+        "call": {
+         "enum": ["ring", "answer", "decline", "missed", "ended"],
+         "description": "a call at the phone's stand-in: it rings; the car answers or declines it; the caller gives up; the far side hangs up (setup phone connected)"
+        },
         "heard": {
          "enum": [
           "driver",
@@ -424,6 +429,10 @@
        "type": "integer",
        "minimum": 0,
        "description": "exactly so many sentences of hers came in that time"
+      },
+      "hears": {
+       "enum": ["nina", "nobody"],
+       "description": "who has the microphone after that time, by ivx-audiod's log; the guest's ivx-audiod has to decide about it (package ivx-audio-capture), else the mission cannot be run"
       },
       "asks_like": {
        "type": "string",

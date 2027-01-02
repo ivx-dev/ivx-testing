@@ -11,3 +11,12 @@
   expect:
     calls: [{tool: cabin_open, status: [done, sent]}]
   tags: [control]
+
+# Who hears is read: during a ring nobody does.
+- id: control-she-hears-while-it-rings
+  setup: {phone: {connected: true}}
+  say:
+  - {do: {call: ring}, listen: 5, hears: nina}
+  expect: {running: [ivx-audiod]}
+  cleanup: {phone: {calls: none}}
+  tags: [control]

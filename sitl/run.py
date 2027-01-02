@@ -54,7 +54,7 @@ for side, row in (("driver", "Row1.DriverSide"), ("passenger", "Row1.PassengerSi
 WORDS = {"open": True, "closed": False}
 
 # What the adapters of this runner read; any other expectation makes a mission "not run yet".
-KILLABLE = {"nina-car-core", "nina-car", "ivx-system-ui", "web_radio", "navigation", "supervisor"}   # what a mission may crash
+KILLABLE = {"ivx-audiod", "nina-car-core", "nina-car", "ivx-system-ui", "web_radio", "navigation", "supervisor"}   # what a mission may crash
 JUDGED = {"running", "calls", "said", "unsaid", "awake", "vehicle", "screen.attends", "screen.shows", "screen.left", "market", "sound.plays",
           "sound.station", "page", "phone", "player", "route"}
 DEBUG_DROPIN = "/run/systemd/system/ivx-system-ui.service.d/sitl.conf"   # a test guest's only; gone at its next boot
@@ -221,6 +221,8 @@ class Stand:
         her events (reply_done); `asks` and `asks_like` judged here. What she said, joined, as a turn's reply."""
         start = self.count(EVENTS)
         def car_moves():
+            if "call" in step["do"]:
+                self.phone_call(step["do"]["call"])
             if "heard" in step["do"]:
                 self.heard(step["do"]["heard"])
             if "net" in step["do"]:
@@ -251,6 +253,10 @@ class Stand:
                 hers.append(e["said"].strip())
         if "asks" in step and len(hers) != step["asks"]:
             faults.append(f"turn {turn}: wanted {step['asks']} sentence(s) of hers by herself in {step['listen']} s, she said {len(hers)}: {hers!r}")
+        if "hears" in step:
+            have = self.hearer()
+            if have != step["hears"]:
+                faults.append(f"turn {turn}: wanted {step['hears']} to hear the microphone, audiod says {have}")
         if "asks_like" in step:
             faults += [f"turn {turn}: /{step['asks_like']}/ is not in {h!r}" for h in hers if not fits(step["asks_like"], h)]
         return " ".join(hers)
@@ -582,6 +588,31 @@ class Stand:
                     raise
         self.phone_is_up = True
         time.sleep(4)
+
+    def phone_call(self, what):
+        """A call at the phone's stand-in: it rings; the far side gives up (missed) or hangs up (ended); the car's side
+        answers or declines, by the call's own object as the phone plugin would."""
+        if what == "ring":
+            self.phone_do("org.ofono", {"ring": {"number": "+1-555-0101"}})
+        elif what in ("missed", "ended"):
+            self.phone_do("org.ofono", {"far_hangup": {}})
+        else:
+            calls = self.phone_do("org.ofono", {"calls": {}}).get("calls") or {}
+            if not calls:
+                raise RuntimeError(f"phone: no call to {what}")
+            r = subprocess.run(["busctl", f"--address={self.phone_bus}", "call", "org.ofono", list(calls)[-1], "org.ofono.VoiceCall",
+                                "Answer" if what == "answer" else "Hangup"], capture_output=True, text=True, timeout=20)
+            if r.returncode:
+                raise RuntimeError(f"phone: {what}: {r.stderr.strip()[:200]}")
+
+    def hearer(self):
+        """Who has the microphone, by audiod's own log since its start: its last word of a route of Nina's. Only an
+        ivx-audiod that decides about it (the package ivx-audio-capture) says any; without it nothing is judged."""
+        if self.sh("tr '\\0' ' ' < /proc/$(pidof ivx-audiod)/cmdline | grep -q -e --audio-capture\n")[0]:
+            raise RuntimeError("capture: ivx-audiod does not decide who hears (no package ivx-audio-capture in the guest)")
+        last = self.sh(f"awk '/aud.start /{{n=NR}} {{l[NR]=$0}} END{{for(i=n;i<=NR;i++) print l[i]}}' {AUDIOD_LOG} | "
+                       "grep -E 'capture\\.(granted|ended) nina ' | tail -n 1\n")[1]
+        return "nina" if "capture.granted" in last else "nobody"
 
     def phone_dialled(self, since):
         """The numbers the stand-in's oFono was asked to dial, after its log's first `since` entries."""
