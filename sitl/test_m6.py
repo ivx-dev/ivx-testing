@@ -186,3 +186,27 @@ def test_the_way_out_is_given_back_after_a_run_that_took_it():
     st.net("offline")
     st.net_back()
     assert sent[-1] == "delete" and st.net_off is False
+
+
+def test_a_guest_that_does_not_finish_is_named_by_its_script_and_the_way_out_is_tried_again(monkeypatch):
+    monkeypatch.setattr(run.time, "sleep", lambda s: None)
+    st = object.__new__(run.Stand)
+    st.ssh = ["ssh", "root@localhost"]
+    def slow(*a, **k):
+        raise run.subprocess.TimeoutExpired(a[0], k.get("timeout"))
+    monkeypatch.setattr(run.subprocess, "run", slow)
+    try:
+        st.sh("nft delete table inet sitl_offline 2>/dev/null; true\n", timeout=30)
+        raise AssertionError("no error")
+    except RuntimeError as e:
+        assert "in 30 s: nft delete table" in str(e)
+    st2 = object.__new__(run.Stand)
+    tries = []
+    def net(state):
+        tries.append(state)
+        if len(tries) < 3:
+            raise RuntimeError("the guest did not finish")
+        st2.net_off = False
+    st2.net, st2.net_off = net, True
+    st2.net_back()
+    assert tries == ["online"] * 3

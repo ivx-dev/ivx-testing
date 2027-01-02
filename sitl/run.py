@@ -80,7 +80,10 @@ class Stand:
                     "-i", str(KEY), "-p", str(port), "root@localhost"]
 
     def sh(self, script, timeout=60):
-        r = subprocess.run([*self.ssh, "sh -s"], input=script, capture_output=True, text=True, timeout=timeout)
+        try:
+            r = subprocess.run([*self.ssh, "sh -s"], input=script, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:   # say which script: ssh's own arguments name none (trial 9, 2 Jan)
+            raise RuntimeError(f"the guest did not finish in {timeout} s: {' '.join(script.split())[:80]}") from None
         return r.returncode, r.stdout
 
     def forwards(self):
@@ -153,7 +156,14 @@ class Stand:
         """After any run: the way out given back if a step took it, however the run ended (trial 9, 2 Jan: IT33 ended on an
         ssh time-out while offline, and every later mission ran without her mind)."""
         if getattr(self, "net_off", False):
-            self.net("online")
+            for attempt in (1, 2, 3):   # the way out must come back, or every later run is without her mind
+                try:
+                    self.net("online")
+                    return
+                except RuntimeError:
+                    if attempt == 3:
+                        raise
+                    time.sleep(10)
 
     def release(self, paths):
         """The car's signals PATHS let go at the gateway's stand-in: no value comes any more (a sensor lost)."""
