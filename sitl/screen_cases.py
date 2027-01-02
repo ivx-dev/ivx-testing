@@ -27,6 +27,8 @@ plugins' tokens may set targets only).
   red:      true                                        a control: this case must come out red
   opens:    false                                       the page must NOT come up by its tab (the car's safety)
   net:      online | offline                            only in a run with the guest's network so (--net); none: both
+  settle:   S                                           seconds the page is left before the first look
+  area:     [dx, dy, w, h]                              only this part of the page is read (small words over a photo)
   say:      WORDS                                       typed to her (a turn), as a cause, after the first look
                                                         (a new conversation before it); page nina: her panel
 The causes and the hand act after a first look (before); then the page is looked at again, up to three times, until
@@ -170,7 +172,7 @@ class Cases:
             gw.close()
 
     def read(self, c, name):
-        ws = self.h.look(c["page"], name)
+        ws = self.h.look(c["page"], name, c.get("area"))
         got = self.vss("get", *paths_of(c)) if paths_of(c) else {}
         sound = {**(c.get("expect") or {}).get("sound", {}), **(c.get("stands") or {}).get("sound", {})}
         if "radio" in sound:
@@ -216,6 +218,7 @@ class Cases:
             if c.get("say"):                    # a new conversation: her panel without an earlier turn's words
                 self.stand.sh(f"{self.stand.try_path} -sock {run.SOCK} -do new_conversation\n")
                 time.sleep(1.5)
+            time.sleep(c.get("settle", 0))       # the page come to rest before the first look (a player just loaded)
             _, _, before = self.read(c, f"{c['id']}-before")
             after = {}
 

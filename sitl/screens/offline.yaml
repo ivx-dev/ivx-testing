@@ -31,6 +31,7 @@
   page: videos
   net: offline
   car: parked
+  settle: 20                            # a player just loaded says nothing for its first 15 s
   do: [{tap_at: [213, 380], wait: 16}]     # past the 15 s in which the line went (0.2.4)
   stands: {page: ["YouTube", "answer"]}    # its line (does not / did not answer) stays after the press
   undo: [{tap_at: [213, 380], wait: 3, if_plays: film}]
@@ -39,9 +40,11 @@
   page: nina
   net: offline
   say: "How warm is it in the cabin?"
+  area: [0, 200, 320, 200]              # her reply, below her face; read with the whole, the photo spoils it
   expect: {page: ["reach the internet"]}
 
 - id: offline-nina-her-bar-says-no-internet
   page: nina
   net: offline
+  area: [0, 0, 320, 60]                 # her bar: her name and her state
   stands: {page: ["no internet"]}

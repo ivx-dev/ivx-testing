@@ -168,11 +168,14 @@ class Hand:
         self.shot += 1
         return self.stand.picture(self.pictures / f"{self.shot:02d}-{name}.png", self.run_dir)
 
-    def look(self, app, name=None):
-        """The words of app's page as they stand now (OCR of its rectangle); [] when it does not stand."""
+    def look(self, app, name=None, area=None):
+        """The words of app's page as they stand now (OCR of its rectangle); [] when it does not stand. area: (dx, dy,
+        w, h) of the page alone (small words over a photo: her bar over her face is not read with the whole)."""
         r = rect_of(self.stand.layout(), app)
         if not r:
             return []
+        if area:
+            r = (r[0] + area[0], r[1] + area[1], min(area[2], r[2] - area[0]), min(area[3], r[3] - area[1]))
         return words(self.picture(name or app), r)
 
     def tap_words(self, app, phrase, ws=None):

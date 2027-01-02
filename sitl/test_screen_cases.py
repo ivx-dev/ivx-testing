@@ -91,7 +91,7 @@ class Tester(unittest.TestCase):
 
 class OnFile(unittest.TestCase):
     KEYS = {"id", "page", "ids", "car", "setup", "faults", "actuate", "hold", "do", "expect", "stands", "reset", "undo", "red",
-            "opens", "file", "net", "say"}
+            "opens", "file", "net", "say", "area", "settle"}
 
     def test_every_case_is_well_formed(self):
         cs = screen_cases.cases(HERE / "screens")
