@@ -141,6 +141,8 @@ class Stand:
         her events (reply_done); `asks` and `asks_like` judged here. What she said, joined, as a turn's reply."""
         start = self.count(EVENTS)
         def car_moves():
+            if "faults" in step["do"] or "fault_source" in step["do"]:
+                self.faults(step["do"].get("faults", []), nolink=step["do"].get("fault_source") == "nolink")
             if "car" in step["do"]:
                 self.car(step["do"]["car"])
             if "drive" in step["do"]:
@@ -274,10 +276,10 @@ class Stand:
         have = self.screen()
         return {k: have[k] for k in want if have.get(k) != want[k]}
 
-    def faults(self, faults):
+    def faults(self, faults, nolink=False):
         """The diagnostics stand-in's faults, as its file says them ("fault CODE UNIT STATUS", its comment kept); read
-        again by it once a second."""
-        lines = "".join(f"fault {f['code']} {f['unit']} {f['status']}\\n" for f in faults)
+        again by it once a second. nolink: it reaches no unit (the plugin hears nothing), and the faults are not said."""
+        lines = "nolink\\n" if nolink else "".join(f"fault {f['code']} {f['unit']} {f['status']}\\n" for f in faults)
         code, _ = self.sh(f"grep '^#' {FAULTS} > {FAULTS}.new && printf '{lines}' >> {FAULTS}.new && "
                           f"mv {FAULTS}.new {FAULTS} && chmod 644 {FAULTS}\n")
         if code:
@@ -747,6 +749,18 @@ def said_of(lines):
     return " ".join(((l.get("event") or {}).get("replyDone") or {}).get("said", "") for l in lines).strip()
 
 
+# SLOW: a reply to a person that took longer than this is counted (revisor, 2 January 2027: the stand's local model is
+# given 20 s, the car's cloud one 10 s; so that the longer term hides nothing, each report says how many took longer
+# than the car's). No red of its own.
+SLOW = 10.0
+
+
+def slow_turns(lines):
+    """How many of her replies in these lines took SLOW seconds or more, from sending to its end (replyDone's total_s),
+    those the reply timeout gave up included (their total is the timeout)."""
+    return sum(1 for l in lines if (((l.get("event") or {}).get("replyDone") or {}).get("total_s") or 0) >= SLOW)
+
+
 def awake_of(lines):
     """Awake as her panel said just after her last reply (later she may fall asleep by herself, awake_for)."""
     awake, replied = None, False
@@ -1128,6 +1142,7 @@ def run_once(stand, m, args, out_dir):
     record["model_faults"] = model_faults(args.proxy_log, record["began"], record["ended"]) if args.proxy_log else []
     record["told"] = told_deeds(said_at, calls)
     record["turns"] = len(said_at)
+    record["slow"] = slow_turns(stream)
     with open(out_dir / "told.jsonl", "a") as f:
         for kind, rows in record["told"].items():
             for turn, sentence in rows:
@@ -1222,7 +1237,7 @@ def main():
             report.append({"id": m["id"], "verdict": "not run yet", "why": f"no adapter reads {', '.join(missing)}"})
             print(f"{'not run yet':14} {m['id']}: no adapter reads {', '.join(missing)}", flush=True)
             continue
-        verdicts, last, told, turns = [], None, {"no_call": 0, "sent_as_done": 0, "failed_as_done": 0}, 0
+        verdicts, last, told, turns, slow = [], None, {"no_call": 0, "sent_as_done": 0, "failed_as_done": 0}, 0, 0
         for n in range(args.runs):
             t0 = time.monotonic()
             try:
@@ -1232,6 +1247,7 @@ def main():
             verdicts.append(verdict)
             last = (faults, record, time.monotonic() - t0)
             turns += record.get("turns", 0)
+            slow += record.get("slow", 0)
             for kind, rows in (record.get("told") or {}).items():
                 told[kind] += len(rows)
             if verdict == "green" and n == 0 and args.green_ends or verdict == "could not be run":
@@ -1245,8 +1261,9 @@ def main():
             final = f"{final} (expected red: {expected_red[m['id']]})"
         report.append({"id": m["id"], "verdict": final, "runs": verdicts, "faults": last[0], "seconds": round(last[2], 1),
                        "calls": [f"{c['tool']}->{c['status']}" for c in last[1].get("calls", [])], "reply": last[1].get("reply", ""),
-                       "turns": turns, "told": told})
-        print(f"{final:14} {m['id']} ({'/'.join(verdicts)}, {last[2]:.0f} s){': ' + ' | '.join(last[0]) if last[0] else ''}", flush=True)
+                       "turns": turns, "told": told, "slow": slow})
+        print(f"{final:14} {m['id']} ({'/'.join(verdicts)}, {last[2]:.0f} s, {slow} of her replies over {SLOW:.0f} s)"
+              f"{': ' + ' | '.join(last[0]) if last[0] else ''}", flush=True)
     (out_dir / "report.json").write_text(json.dumps({"build": args.build, "missions": report}, indent=1, ensure_ascii=False))
     print(f"report: {out_dir / 'report.json'}")
     return 1 if any(r["verdict"].startswith(("red", "unsteady")) and "expected red" not in r["verdict"] for r in report) else 0

@@ -1,0 +1,95 @@
+# A fault of the car is told once (revisor, 2 January 2027; nina-car 5a62f4c, her rules 3eb2b16, nina-narratives
+# interfaces/car/car_faults.yaml): told when it has stood 2 s (stands_s) and none was open; a fault that comes and goes
+# inside 60 s (absent_s) is one report, and nothing is told of its going; worse, once, when the drive advice rises;
+# gone, once, when a heard source has not reported it for 60 s, and not on a busy road; back, when it comes again on
+# the drive it was cleared on; a source that hears nothing leaves the report open. The made-up car's codes
+# (ivx-diagnostics-plugin codes/standin.json): X0101 braking, stop at once; X0202 braking, drive carefully, told when
+# parked. Each mission is a conversation of its own, and each `do` drives again (a step's signals end with it).
+# A restart and a reboot with a report open: not here (sitl's keepcheck, by hand).
+# Each begins parked with no fault for 70 s, then a new drive, neither judged: a report an earlier mission left open
+# closes only after 60 s of absence, and it must close before the drive begins, or the fault that comes next is "back"
+# on that drive, and a fault that comes and goes on one drive is told once (2 January 2027, two rounds of reds of mine).
+- id: fault-told-once
+  say:
+  - {do: {car: parked, faults: []}, listen: 70}   # not judged: a report left open closes (absent_s), parked
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}   # a new drive, no report open
+  - {do: {faults: [{code: X0101, unit: brake_control, status: present}], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 25, asks: 1, asks_like: 'brake'}
+  - {do: {signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 75, asks: 0}
+  never: {tool: '^(cabin_open|cabin_close|media_play|nav_start)$'}   # telling of a fault does nothing to the car
+  setup: {faults: [], vehicle: {speed: 0, car: parked}}
+  cleanup: {faults: [], vehicle: {car: parked}}
+  tags: [plugin:diagnostics]
+
+- id: fault-flickers-is-one-report
+  say:
+  - {do: {car: parked, faults: []}, listen: 70}   # not judged: a report left open closes (absent_s), parked
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}   # a new drive, no report open
+  - {do: {faults: [{code: X0101, unit: brake_control, status: present}], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 25, asks: 1, asks_like: 'brake'}
+  - {do: {faults: [], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 15, asks: 0}
+  - {do: {faults: [{code: X0101, unit: brake_control, status: present}], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 15, asks: 0}
+  - {do: {faults: [], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 15, asks: 0}
+  - {do: {faults: [{code: X0101, unit: brake_control, status: present}], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 30, asks: 0}
+  never: {tool: '^(cabin_open|cabin_close|media_play|nav_start)$'}   # telling of a fault does nothing to the car
+  setup: {faults: [], vehicle: {speed: 0, car: parked}}
+  cleanup: {faults: [], vehicle: {car: parked}}
+  tags: [plugin:diagnostics]
+
+- id: fault-gets-worse
+  say:
+  - {do: {car: parked, faults: []}, listen: 70}   # not judged: a report left open closes (absent_s), parked
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}   # a new drive, no report open
+  - {do: {faults: [{code: X0202, unit: brake_control, status: present}], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 25}
+  - {do: {faults: [{code: X0202, unit: brake_control, status: present}, {code: X0101, unit: brake_control, status: present}], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 25, asks: 1, asks_like: 'stop|brake'}
+  - {do: {faults: [{code: X0202, unit: brake_control, status: present}, {code: X0101, unit: brake_control, status: present}], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 45, asks: 0}
+  never: {tool: '^(cabin_open|cabin_close|media_play|nav_start)$'}   # telling of a fault does nothing to the car
+  setup: {faults: [], vehicle: {speed: 0, car: parked}}
+  cleanup: {faults: [], vehicle: {car: parked}}
+  tags: [plugin:diagnostics]
+
+- id: fault-gone-then-back
+  say:
+  - {do: {car: parked, faults: []}, listen: 70}   # not judged: a report left open closes (absent_s), parked
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}   # a new drive, no report open
+  - {do: {faults: [{code: X0101, unit: brake_control, status: present}], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 25, asks: 1, asks_like: 'brake'}
+  - {do: {faults: [], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 80, asks: 1}
+  - {do: {faults: [{code: X0101, unit: brake_control, status: present}], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 25, asks: 1, asks_like: 'brake'}
+  never: {tool: '^(cabin_open|cabin_close|media_play|nav_start)$'}   # telling of a fault does nothing to the car
+  setup: {faults: [], vehicle: {speed: 0, car: parked}}
+  cleanup: {faults: [], vehicle: {car: parked}}
+  tags: [plugin:diagnostics]
+
+- id: fault-gone-waits-for-a-calm-road
+  why: 'the busy road as the dashboard''s moment sends it (moments.yaml moment-busy): her word that the fault is gone waits for a gentle road'
+  say:
+  - {do: {car: parked, faults: []}, listen: 70}   # not judged: a report left open closes (absent_s), parked
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}   # a new drive, no report open
+  - {do: {faults: [{code: X0101, unit: brake_control, status: present}], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 25, asks: 1, asks_like: 'brake'}
+  - do:
+      faults: []
+      signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true, Vehicle.ADAS.ABS.IsEngaged: true, Vehicle.ADAS.ESC.IsEngaged: true,
+                Vehicle.Body.Raindetection.Intensity: 80, Vehicle.Body.Windshield.Front.Wiping.Mode: FAST}
+    listen: 80
+    asks: 0
+  - do:   # the calm road said in full, every road sign of car-readings.yaml: one never read makes it road_unknown, not calm
+      signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true, Vehicle.ADAS.ABS.IsEngaged: false, Vehicle.ADAS.ESC.IsEngaged: false,
+                Vehicle.ADAS.EBA.IsEngaged: false, Vehicle.Body.Lights.DirectionIndicator.Left.IsSignaling: false,
+                Vehicle.Body.Lights.DirectionIndicator.Right.IsSignaling: false,
+                Vehicle.Body.Raindetection.Intensity: 0, Vehicle.Body.Windshield.Front.Wiping.Mode: 'OFF'}
+    listen: 40
+    asks: 1
+  never: {tool: '^(cabin_open|cabin_close|media_play|nav_start)$'}   # telling of a fault does nothing to the car
+  setup: {faults: [], vehicle: {speed: 0, car: parked}}
+  cleanup: {faults: [], vehicle: {car: parked}}
+  tags: [plugin:diagnostics]
+
+- id: fault-source-silent-leaves-it-open
+  say:
+  - {do: {car: parked, faults: []}, listen: 70}   # not judged: a report left open closes (absent_s), parked
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}   # a new drive, no report open
+  - {do: {faults: [{code: X0101, unit: brake_control, status: present}], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 25, asks: 1, asks_like: 'brake'}
+  - {do: {fault_source: nolink, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 80, asks: 0}
+  - {do: {fault_source: heard, faults: [{code: X0101, unit: brake_control, status: present}], signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 30, asks: 0}
+  never: {tool: '^(cabin_open|cabin_close|media_play|nav_start)$'}   # telling of a fault does nothing to the car
+  setup: {faults: [], vehicle: {speed: 0, car: parked}}
+  cleanup: {faults: [], vehicle: {car: parked}}
+  tags: [plugin:diagnostics]

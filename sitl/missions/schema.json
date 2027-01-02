@@ -316,9 +316,54 @@
         "signals": {
          "type": "object",
          "minProperties": 1,
-         "propertyNames": {"pattern": "^Vehicle\\.[A-Za-z0-9.]+$"},
-         "additionalProperties": {"type": ["boolean", "number", "string"]},
+         "propertyNames": {
+          "pattern": "^Vehicle\\.[A-Za-z0-9.]+$"
+         },
+         "additionalProperties": {
+          "type": [
+           "boolean",
+           "number",
+           "string"
+          ]
+         },
          "description": "VSS paths held at these values while she is listened to (a sensor, as the dashboard's moments), then what the car held before"
+        },
+        "faults": {
+         "type": "array",
+         "description": "what the made-up source of the car's faults reports from now on, all of it (as setup's faults); [] none",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "code",
+           "unit",
+           "status"
+          ],
+          "properties": {
+           "code": {
+            "type": "string",
+            "pattern": "^X0[0-9]{3}$"
+           },
+           "unit": {
+            "type": "string",
+            "pattern": "^[a-z_]+$"
+           },
+           "status": {
+            "enum": [
+             "present",
+             "stored",
+             "pending"
+            ]
+           }
+          }
+         }
+        },
+        "fault_source": {
+         "enum": [
+          "heard",
+          "nolink"
+         ],
+         "description": "nolink: the made-up source reaches no unit (its file's `nolink`): the plugin hears nothing; heard: it answers again, with `faults`"
         }
        },
        "description": "what changes in the car, nobody typing"
