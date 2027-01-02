@@ -27,7 +27,7 @@
   tags: [m6, m6:VAL-IT12, plugin:cabin-management, plugin:videos]
 
 - id: m6-val-it15-system-ui-crashes-then-nina
-  why: 'VAL-IT15: the native UI shell crashes, then Nina separately: one restart owner brings each back, the radio plays on, and she answers again. Not run here: L8 (no process of that name in this image; which one is L8 is asked), and obsolete grants (no adapter reads them).'
+  why: 'VAL-IT15: the native UI shell crashes, then Nina separately: one restart owner brings each back, the radio plays on, and she answers again. L8 is nina-car-core in this image (revisor, 2 January 2027): her core crashes by itself, after the System UI. Not run here: obsolete grants (no adapter reads them).'
   say:
   - {do: {kill: ivx-system-ui}, listen: 30}
   - {do: {kill: nina-car-core}, listen: 20}
