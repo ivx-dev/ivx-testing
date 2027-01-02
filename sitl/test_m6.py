@@ -175,3 +175,14 @@ def test_a_route_is_asked_twice_and_the_first_refusal_is_kept(monkeypatch):
     st.say, st.guides = say, lambda: now["guides"]
     assert st.set_route({"guides": True}) == [] and len(asked) == 2
     assert "navigation_go->refused: the act given is none of them" in st.route_first
+
+
+def test_the_way_out_is_given_back_after_a_run_that_took_it():
+    st = object.__new__(run.Stand)
+    sent = []
+    st.sh = lambda script, timeout=0: (sent.append(script.split()[1]), (0, ""))[1]
+    st.net_back()
+    assert sent == []                      # nothing taken, nothing given back
+    st.net("offline")
+    st.net_back()
+    assert sent[-1] == "delete" and st.net_off is False

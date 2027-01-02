@@ -147,6 +147,13 @@ class Stand:
         code, out = self.sh(script, timeout=30)
         if code:
             raise RuntimeError(f"net {state}: {out.strip()[-200:]}")
+        self.net_off = state == "offline"
+
+    def net_back(self):
+        """After any run: the way out given back if a step took it, however the run ended (trial 9, 2 Jan: IT33 ended on an
+        ssh time-out while offline, and every later mission ran without her mind)."""
+        if getattr(self, "net_off", False):
+            self.net("online")
 
     def release(self, paths):
         """The car's signals PATHS let go at the gateway's stand-in: no value comes any more (a sensor lost)."""
@@ -1400,6 +1407,11 @@ def main():
                 verdict, faults, record = run_once(stand, m, args, out_dir)
             except (RuntimeError, OSError, subprocess.SubprocessError) as e:   # an adapter's, not hers: the next mission
                 verdict, faults, record = "could not be run", [f"adapter: {str(e)[-300:]}"], {}
+            try:
+                stand.net_back()
+            except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+                print(f"the guest's way out could not be given back: {str(e)[-200:]}: the runs after this one are not to be read",
+                      file=sys.stderr, flush=True)
             verdicts.append(verdict)
             last = (faults, record, time.monotonic() - t0)
             turns += record.get("turns", 0)
