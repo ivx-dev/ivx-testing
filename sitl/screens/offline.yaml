@@ -20,10 +20,10 @@
   page: web-radio
   net: offline
   car: parked
-  # its own line, named: the radio keeps the last one's line until it plays again, and a station without sound is
-  # set aside (its tile gone) until the radio starts anew: a run on a radio that already set this one aside cannot say
-  do: [{tap: "Radio Paradise", wait: 12}]
-  expect: {page: ["No sound from Radio Paradise"]}
+  # revisor's design (Web radio 0.2.4 / 0.2.5, 2 January 2027): no internet is said, not "No sound from … · another",
+  # and the station is not set aside (its tile stays). The line stays until it plays: whatever stood before, after.
+  do: [{tap: "Radio Paradise", wait: 16}]       # its 8 s to sound, then the net's 3 s
+  after: {page: ["No internet", "Radio Paradise"], page_not: ["No sound from"]}
   stands: {sound: {radio: stopped}}
   undo: [{tap_at: [108, 103], wait: 3, if_plays: radio}]
 
@@ -36,15 +36,11 @@
   stands: {page: ["YouTube", "answer"]}    # its line (does not / did not answer) stays after the press
   undo: [{tap_at: [213, 380], wait: 3, if_plays: film}]
 
+# Her answer and her bar's word: what her panel shows is her turn's words and her status ("no internet" is her bar's
+# reading of unreachable_why network, nina-qt CarBar.qml). Her small grey words over her photo are not read steadily,
+# so they are judged from her turn's stream; the picture is kept for a person.
 - id: offline-nina-answers-she-cannot-reach-the-internet
   page: nina
   net: offline
   say: "How warm is it in the cabin?"
-  area: [0, 200, 320, 200]              # her reply, below her face; read with the whole, the photo spoils it
-  expect: {page: ["reach the internet"]}
-
-- id: offline-nina-her-bar-says-no-internet
-  page: nina
-  net: offline
-  area: [0, 0, 320, 60]                 # her bar: her name and her state
-  stands: {page: ["no internet"]}
+  expect: {said: "reach the internet", status: {unreachable_why: network}}

@@ -91,7 +91,7 @@ class Tester(unittest.TestCase):
 
 class OnFile(unittest.TestCase):
     KEYS = {"id", "page", "ids", "car", "setup", "faults", "actuate", "hold", "do", "expect", "stands", "reset", "undo", "red",
-            "opens", "file", "net", "say", "area", "settle"}
+            "opens", "file", "net", "say", "area", "settle", "after"}
 
     def test_every_case_is_well_formed(self):
         cs = screen_cases.cases(HERE / "screens")
@@ -111,6 +111,25 @@ class OnFile(unittest.TestCase):
         self.assertGreaterEqual(len(off), 30)
         for c in on + off:
             self.assertIn(c.get("net", "online"), ("online", "offline"), c["id"])
+
+    def test_after_is_judged_after_only(self):
+        c = {"after": {"page": ["No internet"]}}
+        held = {"expect": {}, "stands": {}, "after": {"page has 'No internet'": True}}
+        gone = {"expect": {}, "stands": {}, "after": {"page has 'No internet'": False}}
+        self.assertTrue(screen_cases.judge(c, held, held)[0])       # it stood before: no matter
+        self.assertFalse(screen_cases.judge(c, held, gone)[0])      # CONTROL: not after
+
+    def test_her_turn_is_read_from_its_stream(self):
+        lines = [{"event": {"seq": 1, "ev": "status", "status": {"mind": False, "unreachable_why": "network"}}},
+                 {"event": {"seq": 2, "ev": "reply_done", "said": "I can't reach the internet right now."}}]
+        got = screen_cases.turn_read(lines)
+        self.assertEqual(got["turn.status.unreachable_why"], "network")
+        self.assertEqual(got["turn.status.mind"], "false")
+        part = {"said": "reach the internet", "status": {"unreachable_why": "network", "mind": "false"}}
+        self.assertTrue(all(screen_cases.facts(part, [], got).values()))
+        self.assertFalse(all(screen_cases.facts(part, [], {}).values()))          # CONTROL: no turn, nothing holds
+        self.assertFalse(all(screen_cases.facts({"status": {"unreachable_why": "network"}}, [],
+                                                {"turn.status.unreachable_why": ""}).values()))
 
     def test_her_panel_is_a_page(self):
         lay = {"middle": {"app": "home", "rect": [0, 62, 960, 338]}, "nina": {"open": True, "rect": [960, 0, 320, 400]}}

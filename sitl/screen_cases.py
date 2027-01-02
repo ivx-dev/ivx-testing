@@ -14,8 +14,11 @@ A case (sitl/screens/*.yaml):
   hold:     {VSS path: value}                           a sensor's value held through the gateway stand-in (a cause)
   do:       [{tap: WORDS} | {tap_at: [dx, dy]} | {drag_at: [dx1, dy1, dx2, dy2]} | {wait: S}]   the hand, on the page
   expect:   {page: [WORDS], page_not: [WORDS], vehicle: {path: value, pattern, '>N' or '<N'},
+             said: PATTERN, status: {unreachable_why: network, mind: 'false'}   (her turn's, after a say)
              sound: {radio: playing | stopped, station: ID, film: playing | paused}}   caused: after, NOT before
   stands:   {page: [...], page_not: [...], vehicle: {...}}                             true before and after
+  after:    {page: [...], ...}                          true after, whatever stood before (a state that stays:
+                                                        the radio's line offline, kept until it plays)
   reset:    {VSS path: value}                           set in the car at the end, whatever happened
   undo:     [hand steps]                                on the page at the end, whatever happened (a pause, a stop);
             a step with if_plays: radio | film only while that plays (a toggle pressed when nothing plays starts it)
@@ -83,7 +86,33 @@ def facts(part, ws, got):
         f[f"{what} {want}"] = run.fits(f"^({want})$", got.get(f"sound.{what}", ""))
     for path, want in (part.get("vehicle") or {}).items():
         f[f"{path} = {want}"] = got.get(path) is not None and value_fits(want, got.get(path))
+    if "said" in part:                  # her answer to the case's say, from her turn's stream
+        f[f"she said /{part['said']}/"] = run.fits(part["said"], got.get("turn.said", ""))
+    for key, want in (part.get("status") or {}).items():    # her status as her turn's stream last told it
+        f[f"her status {key} = {want}"] = got.get(f"turn.status.{key}") is not None and run.fits(f"^({want})$", got[f"turn.status.{key}"])
     return f
+
+
+def turn_read(lines):
+    """Of her turn's stream (run.Stand.say): what she said, joined, and her status as it last told it."""
+    said, status = [], {}
+    def walk(o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k == "said" and isinstance(v, str) and v:
+                    said.append(v)
+                elif k in ("unreachable_why", "unreachable", "mind") and not isinstance(v, (dict, list)):
+                    status[k] = str(v).lower()
+                else:
+                    walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    for line in lines:
+        walk(line)
+    out = {"turn.said": " ".join(dict.fromkeys(said))}
+    out.update({f"turn.status.{k}": v for k, v in status.items()})
+    return out
 
 
 def value_fits(want, value):
@@ -105,12 +134,15 @@ def judge(c, before, after):
     for what, ok in after["stands"].items():
         was = before["stands"].get(what)
         rows.append((what, ok and was, f"after {'yes' if ok else 'NO'}, before {'yes' if was else 'NO'}"))
+    for what, ok in after.get("after", {}).items():
+        rows.append((what, ok, f"after {'yes' if ok else 'NO'} (before not asked)"))
     return all(r[1] for r in rows) and bool(rows), rows
 
 
 class Cases:
     def __init__(self, stand, h, vss_port):
         self.stand, self.h, self.vss_port = stand, h, vss_port
+        self.turn = {}
 
     def vss(self, verb, *items):
         r = subprocess.run([str(run.IVXEMU_PY), "-I", "-B", str(HERE / "vss.py"), "--ssh", shlex.join(self.stand.ssh), "--port",
@@ -174,6 +206,7 @@ class Cases:
     def read(self, c, name):
         ws = self.h.look(c["page"], name, c.get("area"))
         got = self.vss("get", *paths_of(c)) if paths_of(c) else {}
+        got.update(self.turn)
         sound = {**(c.get("expect") or {}).get("sound", {}), **(c.get("stands") or {}).get("sound", {})}
         if "radio" in sound:
             got["sound.radio"] = self.radio()
@@ -181,7 +214,8 @@ class Cases:
             got["sound.film"] = self.film()
         if "station" in sound:
             got["sound.station"] = self.stand.station()
-        return ws, got, {"expect": facts(c.get("expect") or {}, ws, got), "stands": facts(c.get("stands") or {}, ws, got)}
+        return ws, got, {"expect": facts(c.get("expect") or {}, ws, got), "stands": facts(c.get("stands") or {}, ws, got),
+                         "after": facts(c.get("after") or {}, ws, got)}
 
     def hand_steps(self, c, key="do"):
         for step in c.get(key) or []:
@@ -218,6 +252,7 @@ class Cases:
             if c.get("say"):                    # a new conversation: her panel without an earlier turn's words
                 self.stand.sh(f"{self.stand.try_path} -sock {run.SOCK} -do new_conversation\n")
                 time.sleep(1.5)
+            self.turn = {}                      # her turn's stream: none before the case's say
             time.sleep(c.get("settle", 0))       # the page come to rest before the first look (a player just loaded)
             _, _, before = self.read(c, f"{c['id']}-before")
             after = {}
@@ -228,7 +263,7 @@ class Cases:
                 if c.get("actuate"):
                     self.car_says(c["actuate"])
                 if c.get("say"):                # typed to her, as a person would at her panel; her words: her page's
-                    self.stand.say(c["say"], False, wait=30, quiet=4)
+                    self.turn = turn_read(self.stand.say(c["say"], False, wait=30, quiet=4)[0])
                 self.hand_steps(c)
                 for i in range(LOOKS):
                     time.sleep(BETWEEN)
