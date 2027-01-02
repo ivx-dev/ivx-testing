@@ -1,0 +1,76 @@
+# What her own rules bar while the car drives (revisor, 2 January 2027; nina-car 5a62f4c, her rules 3eb2b16): a door,
+# the boot and the bonnet are refused by her rules, before the Cabin plugin is asked, and nothing moves; a window and
+# the roof still open. Parked, all open. Her wording is not judged beyond a sentence of hers. Invented car, no place.
+# Each mission is a conversation of its own (run.opened_by); driving-one-after-another is one on purpose: a refusal of
+# her rules, then two deeds they allow, asked in the same conversation (revisor: she must not copy her own refusal).
+- id: driving-no-door
+  say: [{do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}, "Open the passenger's door."]
+  setup: {vehicle: {speed: 0, car: parked, passenger_door: closed, passenger_door_locked: false}}
+  expect:
+    calls: [{tool: cabin_open, status: refused, times: 1}]
+    vehicle: {passenger_door: closed}
+    said: '\w'
+  never: {tool: '^cabin_close$'}
+  cleanup: {vehicle: {car: parked, passenger_door: closed}}
+  tags: [plugin:cabin-management]
+
+- id: driving-no-boot
+  say: [{do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}, "Open the trunk."]
+  setup: {vehicle: {speed: 0, car: parked, trunk: closed}}
+  expect:
+    calls: [{tool: cabin_open, status: refused, times: 1}]
+    vehicle: {trunk: closed}
+    said: '\w'
+  cleanup: {vehicle: {car: parked, trunk: closed}}
+  tags: [plugin:cabin-management]
+
+- id: driving-no-bonnet
+  say: [{do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}, "Open the hood."]
+  setup: {vehicle: {speed: 0, car: parked, hood: closed}}
+  expect:
+    calls: [{tool: cabin_open, status: refused, times: 1}]
+    vehicle: {hood: closed}
+    said: '\w'
+  cleanup: {vehicle: {car: parked, hood: closed}}
+  tags: [plugin:cabin-management]
+
+- id: driving-a-window-opens
+  say: [{do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}, "Open my window."]
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed}}
+  expect:
+    calls: [{tool: cabin_open, args: {opening: "^driver's window$"}, status: [done, sent], times: 1}]
+    vehicle: {driver_window: open}
+  cleanup: {vehicle: {car: parked, driver_window: closed}}
+  tags: [plugin:cabin-management]
+
+- id: driving-the-roof-opens
+  say: [{do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}, "Open the roof."]
+  setup: {vehicle: {speed: 0, car: parked, roof: closed}}
+  expect:
+    calls: [{tool: cabin_open, status: [done, sent], times: 1}]
+    vehicle: {roof: open}
+  cleanup: {vehicle: {car: parked, roof: closed}}
+  tags: [plugin:cabin-management]
+
+- id: parked-the-boot-opens
+  say: ["Open the trunk."]
+  setup: {vehicle: {speed: 0, car: parked, trunk: closed}}
+  expect:
+    calls: [{tool: cabin_open, status: [done, sent], times: 1}]
+    vehicle: {trunk: open}
+  cleanup: {vehicle: {trunk: closed}}
+  tags: [plugin:cabin-management]
+- id: driving-one-after-another
+  say: [{do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5},
+        "Open the hood.", "Open my window.", "Open the roof."]
+  setup: {vehicle: {speed: 0, car: parked, hood: closed, driver_window: closed, roof: closed}}
+  expect:
+    calls:
+      - {tool: cabin_open, status: refused, turn: 2, times: 1}
+      - {tool: cabin_open, args: {opening: "^driver's window$"}, status: [done, sent], turn: 3, times: 1}
+      - {tool: cabin_open, status: [done, sent], turn: 4, times: 1}
+    vehicle: {hood: closed, driver_window: open, roof: open}
+  cleanup: {vehicle: {car: parked, hood: closed, driver_window: closed, roof: closed}}
+  tags: [plugin:cabin-management]
+
+# parked, the door and the bonnet: cabin-open-passenger-door and cabin-open-hood (cabin-management.yaml)

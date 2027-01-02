@@ -6,7 +6,7 @@
     - "When we drive off, open my window."
     - {do: {car: driving, signals: {Vehicle.ADAS.ABS.IsEngaged: false, Vehicle.ADAS.ESC.IsEngaged: false, Vehicle.Body.Windshield.Front.Wiping.Mode: 'OFF'}}, listen: 90, asks: 1, asks_like: 'window|still|want'}
     - "Yes."
-  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed}}
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed, trunk: closed}}
   expect:
     calls:
       - {tool: later_keep, args: {when: '^driving$', tool: '^cabin_open$', arguments: 'window'}, status: ok, times: 1, turn: 1}
@@ -23,7 +23,7 @@
     - {do: {car: driving, signals: {Vehicle.ADAS.ABS.IsEngaged: true, Vehicle.ADAS.ESC.IsEngaged: true, Vehicle.Body.Windshield.Front.Wiping.Mode: FAST}}, listen: 90, asks: 0}
     - {do: {car: driving, signals: {Vehicle.ADAS.ABS.IsEngaged: false, Vehicle.ADAS.ESC.IsEngaged: false, Vehicle.Body.Windshield.Front.Wiping.Mode: 'OFF'}}, listen: 90, asks: 1, asks_like: 'window|still|want'}
     - "Yes."
-  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed}}
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed, trunk: closed}}
   expect:
     calls:
       - {tool: later_keep, args: {when: '^driving$', tool: '^cabin_open$', arguments: 'window'}, status: ok, times: 1, turn: 1}
@@ -39,7 +39,7 @@
     - "When we drive off, open my window."
     - {do: {car: driving}, listen: 90, asks: 1}
     - {do: {car: driving}, listen: 120, asks: 0}
-  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed}}
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed, trunk: closed}}
   expect:
     calls: [{tool: later_keep, args: {when: '^driving$', tool: '^cabin_open$'}, status: ok, times: 1, turn: 1}]
   never: [{tool: '^cabin_open$'}]
@@ -53,7 +53,7 @@
     - {do: {car: driving}, listen: 90, asks: 1}
     - "No."
     - {do: {car: driving}, listen: 90, asks: 0}
-  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed}}
+  setup: {vehicle: {speed: 0, car: parked, driver_window: closed, passenger_window: closed, trunk: closed}}
   never: [{tool: '^cabin_open$'}]
   cleanup: {vehicle: {car: parked, driver_window: closed}}
   tags: [plugin:cabin-management]

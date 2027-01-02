@@ -110,6 +110,12 @@ class Stand:
                             f"{self.plugind}:/run/ivx-plugind.sock", self.ssh[-1]], check=True, timeout=30)
 
     # ---- her --------------------------------------------------------------------------------------------------
+    def new_conversation(self):
+        """A new conversation of hers, before a mission whose first step is the car's (a `do` step), not words."""
+        code, _ = self.sh(f"{self.try_path} -sock {SOCK} -do new_conversation\n", timeout=60)
+        if code:
+            raise RuntimeError("her new conversation was refused")
+
     def say(self, line, new, wait=180, quiet=8):
         """Her stream for one typed line, as [{at, event}]; new: a new conversation first."""
         words = shlex.quote(line)
@@ -851,6 +857,15 @@ def leave_car(stand, m):
         stand.car(car)
 
 
+def opened_by(say):
+    """Which line of a mission's `say` opens its conversation (her new_conversation, then those words): the first, or
+    None when the first is the car's step (`do`), and the conversation is opened before it: a mission is a conversation
+    of its own either way (before 2 January 2027 such a mission's words went on the conversation before it)."""
+    if say and isinstance(say[0], dict) and "do" in say[0]:
+        return None
+    return 0
+
+
 def run_once(stand, m, args, out_dir):
     """One run of a mission: (verdict, faults, record). verdict: green, red, or 'could not be run'."""
     stand.ours = []
@@ -923,6 +938,9 @@ def run_once(stand, m, args, out_dir):
     sent_at = time.time()   # this machine's clock, as the record's: a move after this can be hers, none before
     stream, calls, said, failed, said_at = [], [], [], [], {}
     step_faults = []
+    opens = opened_by(m["say"])
+    if opens is None:
+        stand.new_conversation()
     for i, line in enumerate(m["say"]):
         if isinstance(line, dict) and "do" in line:   # nobody types: the car changes, and what she says by herself is read
             said.append(stand.on_her_own(line, i + 1, step_faults))
@@ -931,7 +949,7 @@ def run_once(stand, m, args, out_dir):
         text = town_in(line if isinstance(line, str) else line["text"])
         if isinstance(line, dict) and "if_asked" in line and not (said and fits(line["if_asked"], said[-1] or "")):
             continue   # the person's answer to her question, said only when she asked it
-        lines, fail = stand.say(text, new=i == 0, wait=args.wait)
+        lines, fail = stand.say(text, new=i == opens, wait=args.wait)
         if fail:
             failed.append(fail)
         for c in calls_of(lines):
