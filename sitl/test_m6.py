@@ -157,3 +157,21 @@ def test_a_phone_exported_by_an_earlier_runner_counts_as_linked(monkeypatch):
         raise AssertionError("another failure passed")
     except RuntimeError as e:
         assert "does not answer" in str(e)
+
+
+def test_a_route_is_asked_twice_and_the_first_refusal_is_kept(monkeypatch):
+    monkeypatch.delenv("SITL_RUN_DIR", raising=False)
+    monkeypatch.setattr(run.time, "sleep", lambda s: None)
+    clock = iter(range(0, 10000, 20))
+    monkeypatch.setattr(run.time, "monotonic", lambda: next(clock))
+    st = object.__new__(run.Stand)
+    asked, now = [], {"guides": False}
+    refusal = {"event": {"tool": {"name": "navigation_go", "result": {"status": "refused", "text": "the act given is none of them"}}}}
+    def say(line, new, wait=0):
+        asked.append(line)
+        if len(asked) == 2:
+            now["guides"] = True
+        return [refusal] if len(asked) == 1 else [], None
+    st.say, st.guides = say, lambda: now["guides"]
+    assert st.set_route({"guides": True}) == [] and len(asked) == 2
+    assert "navigation_go->refused: the act given is none of them" in st.route_first

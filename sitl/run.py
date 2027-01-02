@@ -628,11 +628,20 @@ class Stand:
         # when the run folder has one, never from where the emulator's car last stood
         if g and (pathlib.Path(os.environ.get("SITL_RUN_DIR", "/nonexistent")) / MADE_UP).exists():
             self.hold(made_up_place(), 5)
-        lines, failed = self.say("Take me to the train station." if g else "Stop the navigation.", new=True, wait=90)
-        end = time.monotonic() + 30
-        while time.monotonic() < end and self.guides() != g:
-            time.sleep(1)
-        return [] if self.guides() == g else [f"route: guides is {self.guides()}, not {g}; {route_told(calls_of(lines), failed)}"]
+        # asked twice at most, the first refusal kept (revisor, 2 Jan: one wrong act in her call ended IT33's setup)
+        self.route_first = None
+        for attempt in (1, 2):
+            lines, failed = self.say("Take me to the train station." if g else "Stop the navigation.", new=True, wait=90)
+            end = time.monotonic() + 30
+            while time.monotonic() < end and self.guides() != g:
+                time.sleep(1)
+            if self.guides() == g:
+                return []
+            told = route_told(calls_of(lines), failed)
+            if attempt == 1:
+                self.route_first = told
+                print(f"route: first ask did not come: {told}", file=sys.stderr, flush=True)
+        return [f"route: guides is {self.guides()}, not {g}; asked twice; first: {self.route_first}; then: {told}"]
 
     def plugind_ask(self, request):
         import socket
