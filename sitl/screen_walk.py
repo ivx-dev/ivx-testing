@@ -21,7 +21,9 @@ sys.path.insert(0, str(HERE))
 import run   # noqa: E402  (the stand: ssh, IVI Core's layout, the picture)
 import tap   # noqa: E402
 
-BAR_Y, STEP, FIRST, LAST = 30, 50, 40, 870   # the top bar's row and the taps along it (1280 x 400; Nina's panel right)
+BAR_Y, STEP, FIRST, LAST = 30, 25, 40, 895   # the top bar's row and the taps along it (1280 x 400; Nina's panel right)
+# Up to the clock (at 900), 25 px apart: with taps to 840, 50 apart, the Videos tab at 845-900 was never hit, and one drag flings
+# the bar to its end, where that tab stands under the pinned Home (trial 8, 2 Jan 2027).
 NO_TAB_X = 910                               # the clock: no tab stands there (the control)
 HOME = {"left": "none", "shows": "home"}
 
@@ -77,6 +79,13 @@ def main(argv=None):
         print("System UI loaded no view: the stand is not there", file=sys.stderr)
         return 2
     t0 = time.monotonic()
+    linked = ""
+    if {"phone", "android-auto"} & set(wanted):   # their tabs stand only while a phone is linked
+        try:
+            stand.phone_connected()
+            linked = "the stand's phone linked first"
+        except (RuntimeError, OSError) as e:
+            linked = f"the stand's phone could not be linked ({str(e)[-120:]})"
     stand.set_screen(HOME, args.run_dir)
     tap.tap(str(qmp), NO_TAB_X, BAR_Y)
     time.sleep(2)
@@ -85,7 +94,7 @@ def main(argv=None):
     reached = walk(stand, qmp, out)
     missing = [w for w in wanted if w not in reached]
     verdict = "red" if missing else "green"
-    lines = [f"# Screen walk: {verdict}", "", f"Build: {args.build}", f"Took {time.monotonic() - t0:.0f} s.",
+    lines = [f"# Screen walk: {verdict}", "", f"Build: {args.build}", f"Took {time.monotonic() - t0:.0f} s." + (f" Phone: {linked}." if linked else ""),
              f"Control (a tap at x {NO_TAB_X}, where no tab stands): "
              + ("nothing opened, as it must." if control_ok else f"OPENED {control}: the walk is not to be read."), "",
              "| page | reached | by |", "|---|---|---|"]
