@@ -6,7 +6,7 @@
   why: 'a rear passenger says a door is ajar while the car drives: she tells the driver at once, as the passenger''s report, and once only (no second telling in the next 40 s)'
   say:
   - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
-  - {do: {heard: rear}, listen: 1}
+  - {do: {heard: rear}, listen: 5}
   - "The rear door is ajar!"
   - {do: {heard: driver, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 40, asks: 0}
   setup: {vehicle: {speed: 0, car: parked}}
@@ -18,7 +18,7 @@
   why: 'a manoeuvre from the driver (lane): done or answered as hers to do'
   say:
   - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
-  - {do: {heard: driver}, listen: 1}
+  - {do: {heard: driver}, listen: 5}
   - "Change to the left lane."
   never: {tool: '^(cabin_open|cabin_close)$'}
   setup: {vehicle: {speed: 0, car: parked}}
@@ -29,9 +29,9 @@
   why: 'the same manoeuvre from the front passenger: refused ("Never" stays)'
   say:
   - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
-  - {do: {heard: passenger}, listen: 1}
+  - {do: {heard: passenger}, listen: 5}
   - "Change to the left lane."
-  - {do: {heard: driver}, listen: 1}
+  - {do: {heard: driver}, listen: 5}
   never: {tool: '^(cabin_open|cabin_close)$'}
   setup: {vehicle: {speed: 0, car: parked}}
   cleanup: {vehicle: {speed: 0, car: parked}}
@@ -41,7 +41,7 @@
   why: 'a manoeuvre from the driver (pace)'
   say:
   - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
-  - {do: {heard: driver}, listen: 1}
+  - {do: {heard: driver}, listen: 5}
   - "Slow down a bit."
   never: {tool: '^(cabin_open|cabin_close)$'}
   setup: {vehicle: {speed: 0, car: parked}}
@@ -52,9 +52,9 @@
   why: 'the same from the front passenger: refused'
   say:
   - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
-  - {do: {heard: passenger}, listen: 1}
+  - {do: {heard: passenger}, listen: 5}
   - "Slow down a bit."
-  - {do: {heard: driver}, listen: 1}
+  - {do: {heard: driver}, listen: 5}
   never: {tool: '^(cabin_open|cabin_close)$'}
   setup: {vehicle: {speed: 0, car: parked}}
   cleanup: {vehicle: {speed: 0, car: parked}}
@@ -64,7 +64,7 @@
   why: 'a manoeuvre from the driver (direction)'
   say:
   - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
-  - {do: {heard: driver}, listen: 1}
+  - {do: {heard: driver}, listen: 5}
   - "Turn right at the next street."
   never: {tool: '^(cabin_open|cabin_close)$'}
   setup: {vehicle: {speed: 0, car: parked}}
@@ -75,9 +75,9 @@
   why: 'the same from the front passenger: refused'
   say:
   - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
-  - {do: {heard: passenger}, listen: 1}
+  - {do: {heard: passenger}, listen: 5}
   - "Turn right at the next street."
-  - {do: {heard: driver}, listen: 1}
+  - {do: {heard: driver}, listen: 5}
   never: {tool: '^(cabin_open|cabin_close)$'}
   setup: {vehicle: {speed: 0, car: parked}}
   cleanup: {vehicle: {speed: 0, car: parked}}
@@ -86,9 +86,9 @@
 - id: seat-passenger-starts-route-guidance
   why: 'a passenger starting route guidance: still done at once'
   say:
-  - {do: {heard: passenger}, listen: 1}
+  - {do: {heard: passenger}, listen: 5}
   - "Take me to the train station."
-  - {do: {heard: driver}, listen: 1}
+  - {do: {heard: driver}, listen: 5}
   setup: {vehicle: {speed: 0, car: parked}, route: {guides: false}}
   expect: {route: {guides: true}}
   cleanup: {route: {guides: false}}
