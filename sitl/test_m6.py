@@ -48,6 +48,13 @@ class Steps(unittest.TestCase):
         s.net("online")
         self.assertIn("nft delete table inet sitl_offline", s.said[-1])
 
+    def test_heard_places_the_next_words(self):
+        s = FakeStand()
+        s.heard("rear")
+        self.assertEqual(s.said[-1], "echo rear > /etc/ivx/heard-from\n")
+        s.heard("driver")
+        self.assertEqual(s.said[-1], "rm -f /etc/ivx/heard-from\n")
+
     def test_running_names_what_did_not_come_back(self):
         s = FakeStand({"ivx-system-ui": True})
         self.assertEqual(s.running(["ivx-system-ui", "nina-car-core"], within=0.01), ["nina-car-core"])

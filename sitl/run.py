@@ -127,6 +127,14 @@ class Stand:
         if code:
             raise RuntimeError(f"kill: {name} does not run ({code})")
 
+    def heard(self, seat):
+        """Whose words the next ones are taken for (driver, passenger, rear, unknown), as ivxemu's `demo heard` says it:
+        the audio service reads /etc/ivx/heard-from again at each question of her core; driver: the file goes."""
+        script = "rm -f /etc/ivx/heard-from\n" if seat == "driver" else f"echo {shlex.quote(seat)} > /etc/ivx/heard-from\n"
+        code, out = self.sh(script, timeout=30)
+        if code:
+            raise RuntimeError(f"heard {seat}: {out.strip()[-200:]}")
+
     def net(self, state):
         """The guest's way out: offline drops every packet that leaves it but for lo and what is already open (the
         2 January method: a table of this runner's, in memory only); online takes the table away."""
@@ -196,6 +204,8 @@ class Stand:
         her events (reply_done); `asks` and `asks_like` judged here. What she said, joined, as a turn's reply."""
         start = self.count(EVENTS)
         def car_moves():
+            if "heard" in step["do"]:
+                self.heard(step["do"]["heard"])
             if "net" in step["do"]:
                 self.net(step["do"]["net"])
             if "release" in step["do"]:

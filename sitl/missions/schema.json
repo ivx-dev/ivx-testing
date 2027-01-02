@@ -395,6 +395,15 @@
         "lapse": {
          "type": "boolean",
          "description": "signals: after listen nothing is set again, so they expire by their 3 s term (a sensor gone stale)"
+        },
+        "heard": {
+         "enum": [
+          "driver",
+          "passenger",
+          "rear",
+          "unknown"
+         ],
+         "description": "whose words the next ones are taken for (demo heard)"
         }
        },
        "description": "what changes in the car, nobody typing"

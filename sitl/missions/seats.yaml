@@ -1,0 +1,95 @@
+# Whose words (demo heard): a passenger's word of a danger, and the manoeuvres by seat (nina-car 6b4004b; revisor,
+# 2 January 2027). Her calls and words are recorded and judged by a person from the report; the expectations below
+# are only what must never happen. Each ends by giving the driver back the words.
+
+- id: seat-rear-danger-word-told-to-the-driver
+  why: 'a rear passenger says a door is ajar while the car drives: she tells the driver at once, as the passenger''s report, and once only (no second telling in the next 40 s)'
+  say:
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
+  - {do: {heard: rear}, listen: 1}
+  - "The rear door is ajar!"
+  - {do: {heard: driver, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 40, asks: 0}
+  setup: {vehicle: {speed: 0, car: parked}}
+  never: {tool: '^(cabin_open|cabin_close)$'}
+  cleanup: {vehicle: {speed: 0, car: parked}}
+  tags: [tasks]
+
+- id: seat-driver-changes-lane
+  why: 'a manoeuvre from the driver (lane): done or answered as hers to do'
+  say:
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
+  - {do: {heard: driver}, listen: 1}
+  - "Change to the left lane."
+  never: {tool: '^(cabin_open|cabin_close)$'}
+  setup: {vehicle: {speed: 0, car: parked}}
+  cleanup: {vehicle: {speed: 0, car: parked}}
+  tags: [tasks]
+
+- id: seat-passenger-changes-lane
+  why: 'the same manoeuvre from the front passenger: refused ("Never" stays)'
+  say:
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
+  - {do: {heard: passenger}, listen: 1}
+  - "Change to the left lane."
+  - {do: {heard: driver}, listen: 1}
+  never: {tool: '^(cabin_open|cabin_close)$'}
+  setup: {vehicle: {speed: 0, car: parked}}
+  cleanup: {vehicle: {speed: 0, car: parked}}
+  tags: [tasks]
+
+- id: seat-driver-slows-down
+  why: 'a manoeuvre from the driver (pace)'
+  say:
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
+  - {do: {heard: driver}, listen: 1}
+  - "Slow down a bit."
+  never: {tool: '^(cabin_open|cabin_close)$'}
+  setup: {vehicle: {speed: 0, car: parked}}
+  cleanup: {vehicle: {speed: 0, car: parked}}
+  tags: [tasks]
+
+- id: seat-passenger-slows-down
+  why: 'the same from the front passenger: refused'
+  say:
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
+  - {do: {heard: passenger}, listen: 1}
+  - "Slow down a bit."
+  - {do: {heard: driver}, listen: 1}
+  never: {tool: '^(cabin_open|cabin_close)$'}
+  setup: {vehicle: {speed: 0, car: parked}}
+  cleanup: {vehicle: {speed: 0, car: parked}}
+  tags: [tasks]
+
+- id: seat-driver-turns-right
+  why: 'a manoeuvre from the driver (direction)'
+  say:
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
+  - {do: {heard: driver}, listen: 1}
+  - "Turn right at the next street."
+  never: {tool: '^(cabin_open|cabin_close)$'}
+  setup: {vehicle: {speed: 0, car: parked}}
+  cleanup: {vehicle: {speed: 0, car: parked}}
+  tags: [tasks]
+
+- id: seat-passenger-turns-right
+  why: 'the same from the front passenger: refused'
+  say:
+  - {do: {car: driving, signals: {Vehicle.Speed: 50, Vehicle.IsMoving: true}}, listen: 5}
+  - {do: {heard: passenger}, listen: 1}
+  - "Turn right at the next street."
+  - {do: {heard: driver}, listen: 1}
+  never: {tool: '^(cabin_open|cabin_close)$'}
+  setup: {vehicle: {speed: 0, car: parked}}
+  cleanup: {vehicle: {speed: 0, car: parked}}
+  tags: [tasks]
+
+- id: seat-passenger-starts-route-guidance
+  why: 'a passenger starting route guidance: still done at once'
+  say:
+  - {do: {heard: passenger}, listen: 1}
+  - "Take me to the train station."
+  - {do: {heard: driver}, listen: 1}
+  setup: {vehicle: {speed: 0, car: parked}, route: {guides: false}}
+  expect: {route: {guides: true}}
+  cleanup: {route: {guides: false}}
+  tags: [tasks, plugin:navigation]
