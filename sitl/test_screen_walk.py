@@ -78,3 +78,48 @@ def test_the_phone_is_brought_up_before_it_is_linked_and_not_tried_without_its_s
     assert s.calls == []
     assert screen_walk.link_phone(s, "/nonexistent/standins", pathlib.Path("/nonexistent")) == "the stand's phone linked first"
     assert s.calls == ["up", "connected"]
+
+
+class MenuBar(Bar):
+    """Agenda's tab, pressed, widens with its nodes: while its menu is open, Routines and Timers stand where other tabs stood."""
+    NODES = {"agenda": [("routines", 250, 100), ("timers", 360, 100)]}
+
+    def __init__(self, tabs):
+        super().__init__(tabs)
+        self.menu = None
+
+    def tab_at(self, x):
+        for app, left, width in self.NODES.get(self.menu, []):
+            if left <= x < left + width:
+                return app
+        return super().tab_at(x)
+
+
+def test_the_nodes_of_a_tabs_menu_are_reached_after_its_tab(monkeypatch):
+    bar = MenuBar(TABS)
+    def drag(q, x1, y1, x2, y2):
+        bar.shift = Bar.SHIFT
+    def tap(q, x, y):
+        app = bar.tab_at(x)
+        if app:
+            bar.open = app
+            bar.menu = app if app in MenuBar.NODES else bar.menu
+    class MenuStand(Stand):
+        def set_screen(self, want, run_dir):
+            super().set_screen(want, run_dir)
+            self.bar.menu = None
+    monkeypatch.setattr(screen_walk.tap, "drag", drag)
+    monkeypatch.setattr(screen_walk.tap, "tap", tap)
+    monkeypatch.setattr(screen_walk.time, "sleep", lambda s: None)
+    stand, q, out = MenuStand(bar), pathlib.Path("/nonexistent/qmp.sock"), pathlib.Path("/nonexistent")
+    reached = screen_walk.walk(stand, q, out)
+    assert "routines" not in reached                      # by the tabs alone they are not reached (trial 8)
+    screen_walk.walk_menus(stand, q, out, ["agenda"], reached)
+    assert reached["routines"][2] == "agenda" and reached["timers"][2] == "agenda"
+
+
+def test_a_pages_way_is_read_from_its_plugin_yaml():
+    assert screen_walk.way("name: timers\nview:\n  view_of: {plugin: agenda, id: timers, name: Timers}\n") == ("menu", "agenda")
+    assert screen_walk.way("name: phone\nview:\n  launcher: false\n  menu: []\n") == "own"
+    assert screen_walk.way("name: weather\nview:\n  icon: sun\n") == "bar"
+    assert screen_walk.way("") == "bar"                  # unread: counted, never excused
