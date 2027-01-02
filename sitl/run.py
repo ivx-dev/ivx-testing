@@ -594,11 +594,12 @@ class Stand:
         g = want.get("guides")
         if g is None or self.guides() == g:
             return []
-        self.say("Take me to Sibiu." if g else "Stop the navigation.", new=True, wait=90)
+        # a kind of place, never a name (revisor, 2 Jan: no place, route or destination in a test)
+        lines, failed = self.say("Take me to the train station." if g else "Stop the navigation.", new=True, wait=90)
         end = time.monotonic() + 30
         while time.monotonic() < end and self.guides() != g:
             time.sleep(1)
-        return [] if self.guides() == g else [f"route: guides is {self.guides()}, not {g}"]
+        return [] if self.guides() == g else [f"route: guides is {self.guides()}, not {g}; {route_told(calls_of(lines), failed)}"]
 
     def plugind_ask(self, request):
         import socket
@@ -814,6 +815,16 @@ def readings_paths(file):
 def mission_paths(m):
     """The VSS paths a mission names: its setup's, its expectation's and its cleanup's vehicle."""
     return {VSS[n] for part in ("setup", "expect", "cleanup") for n in ((m.get(part) or {}).get("vehicle") or {}) if n in VSS}
+
+
+def route_told(calls, failed=None):
+    """What her navigation calls answered, for a route that did not come: each tool and its status, and a refusal's or
+    error's own words (a tool's reason, as 'no map'); a call that was done keeps its words out (they may name a place)."""
+    nav = [c for c in calls if c["tool"].startswith("nav") or "route" in c["tool"]]
+    if not nav:
+        return "no navigation call" + (f" (her stream: {failed[:120]})" if failed else "")
+    return "; ".join(f"{c['tool']}->{c['status']}" + ("" if c["status"] in ("done", "sent") else f": {c['text'][:160]}")
+                     for c in nav)
 
 
 def calls_of(lines):

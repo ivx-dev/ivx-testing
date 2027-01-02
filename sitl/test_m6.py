@@ -90,3 +90,11 @@ class Steps(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_a_route_that_did_not_come_says_what_navigation_answered():
+    told = run.route_told([{"tool": "radio_play", "status": "done", "text": ""},
+                           {"tool": "nav_start", "status": "error", "text": "no route: the map has no roads here"}])
+    assert told == "nav_start->error: no route: the map has no roads here"
+    assert run.route_told([{"tool": "nav_start", "status": "done", "text": "Guiding to a named place"}]) == "nav_start->done"
+    assert run.route_told([], "stream ended") == "no navigation call (her stream: stream ended)"
